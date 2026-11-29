@@ -226,8 +226,8 @@ body>.toast{position:fixed;left:16px;right:16px;bottom:16px;margin:0;border-radi
 .edpage{position:absolute;left:0;top:0;width:540px;height:720px;transform-origin:0 0}
 .edpage svg{position:absolute;left:0;top:0;display:block}
 #edLayers{position:absolute;left:0;top:0;width:540px;height:720px;pointer-events:none}
-.lay{position:absolute;pointer-events:auto;cursor:move;user-select:none;-webkit-user-drag:none;box-shadow:none!important;border:0!important;border-radius:0!important;filter:drop-shadow(0 6px 5px rgba(0,0,0,.28))}
-.lay.sel{outline:2px dashed #2e6fe8;outline-offset:2px}
+.plyr{position:absolute;pointer-events:auto;cursor:move;user-select:none;-webkit-user-drag:none;box-shadow:none!important;border:0!important;border-radius:0!important;filter:drop-shadow(0 6px 5px rgba(0,0,0,.28))}
+.plyr.sel{outline:2px dashed #2e6fe8;outline-offset:2px}
 .castcuts{display:grid;gap:8px;max-height:max(220px,calc(100vh - 560px));overflow-y:auto;padding:2px 6px 6px 2px}
 .cutrow{display:grid;grid-template-columns:64px minmax(0,1fr);gap:8px;align-items:center;border:2px solid var(--line);border-radius:6px;padding:6px;background:var(--panel)}
 .cutpic{position:relative;width:64px;height:84px;min-height:0;padding:0;overflow:hidden;background:#fff;box-shadow:2px 2px 0 var(--line);cursor:grab}
@@ -1917,7 +1917,7 @@ const cutBusy = new Set();
 const layStyle = l => { const w = l.h * (l.r || .5); return `left:${(l.x - w/2).toFixed(1)}px;top:${(l.y - l.h).toFixed(1)}px;width:${w.toFixed(1)}px;height:${l.h.toFixed(1)}px;${l.flip ? 'transform:scaleX(-1);' : ''}`; };
 function renderLayers(){
   const pg = page();
-  $('#edLayers').innerHTML = (pg.layers || []).map(l => `<img class="lay${ed.laySel === l.id ? ' sel' : ''}" data-l="${esc(l.id)}" src="${l.src}" alt="" draggable="false" style="${layStyle(l)}">`).join('');
+  $('#edLayers').innerHTML = (pg.layers || []).map(l => `<img class="plyr${ed.laySel === l.id ? ' sel' : ''}" data-l="${esc(l.id)}" src="${l.src}" alt="" draggable="false" style="${layStyle(l)}">`).join('');
 }
 function updateLayer(l){ const el = document.querySelector(`#edLayers [data-l="${CSS.escape(String(l.id))}"]`); if (el) el.style.cssText = layStyle(l); }
 const layerSel = () => (page().layers || []).find(l => l.id === ed.laySel);
@@ -1927,8 +1927,39 @@ async function addLayer(cid, x, y){
   const h = Math.round(PH * .55), l = {id: uid(), cid, src: c.cutout.data, r: c.cutout.r || .45, x: x ?? PW/2, y: Math.min(PH - 8, (y ?? PH * .96 - h/2) + h/2), h, flip: false};
   pg.layers.push(l); ed.tool = 'cast'; ed.laySel = l.id; ed.panelSel = null; saveSoon(); renderEditor();
 }
-// AI pictures sometimes come back on plain white instead of see-through: clear the background from the edges inwards, then trim
-async function cleanCutout(src){
+// The cut-out is drawn on a flat "green screen" colour (or magenta if the person wears green), so every bit of
+// background can be removed, including gaps between arms and body. Older white-background cut-outs: white gaps are found too.
+const KEYS = {green: {name: 'bright green (#00FF00)', is: (r, g, b) => g - Math.max(r, b), rgb: [0, 255, 0]},
+              magenta: {name: 'bright magenta (#FF00FF)', is: (r, g, b) => Math.min(r, b) - g, rgb: [255, 0, 255]}};
+async function pickKey(c){
+  try {
+    const im = await loadImg(await small(c.sheet.data, 300)), cv = document.createElement('canvas'); cv.width = im.naturalWidth; cv.height = im.naturalHeight;
+    const x = cv.getContext('2d', {willReadFrequently: true}); x.drawImage(im, 0, 0); const a = x.getImageData(0, 0, cv.width, cv.height).data;
+    let gr = 0, mg = 0; for (let k = 0; k < a.length; k += 4){ if (KEYS.green.is(a[k], a[k+1], a[k+2]) > 50) gr++; if (KEYS.magenta.is(a[k], a[k+1], a[k+2]) > 50) mg++; }
+    return gr <= mg ? 'green' : 'magenta';
+  } catch { return 'green'; }
+}
+function keyOut(a, W, H, key){
+  const K = KEYS[key];
+  for (let i = 0, k = 0; i < W * H; i++, k += 4){
+    const s = K.is(a[k], a[k+1], a[k+2]), bright = key === 'green' ? a[k+1] : Math.min(a[k], a[k+2]);
+    if (s > 80 && bright > 110) a[k+3] = 0;
+    else if (s > 35 && bright > 90){ a[k+3] = Math.min(a[k+3], Math.round(255 * (80 - s) / 45)); const m = Math.min(a[k], a[k+1], a[k+2]); a[k] = a[k+1] = a[k+2] = m; }   // soft edge, colour taken out
+  }
+}
+// background-coloured areas that the edges can't reach (gaps under arms, between legs): remove the ones that are plain background
+function clearGaps(a, W, H, near, minArea){
+  const seen = new Uint8Array(W * H), q = new Int32Array(W * H);
+  for (let s = 0; s < W * H; s++){
+    if (seen[s] || !a[s * 4 + 3] || !near(s * 4)) continue;
+    let qh = 0, qt = 0; q[qt++] = s; seen[s] = 1;
+    while (qh < qt){ const i = q[qh++], xx = i % W, y = (i / W) | 0;
+      for (const n of [xx > 0 ? i - 1 : -1, xx < W - 1 ? i + 1 : -1, y > 0 ? i - W : -1, y < H - 1 ? i + W : -1])
+        if (n >= 0 && !seen[n] && a[n * 4 + 3] && near(n * 4)){ seen[n] = 1; q[qt++] = n; } }
+    if (qt >= minArea && qt < W * H * .25) for (let t = 0; t < qt; t++) a[q[t] * 4 + 3] = 0;
+  }
+}
+async function cleanCutout(src, key){
   const im = await loadImg(src), W = im.naturalWidth, H = im.naturalHeight;
   const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d', {willReadFrequently: true}); x.drawImage(im, 0, 0);
   const d = x.getImageData(0, 0, W, H), a = d.data;
@@ -1936,13 +1967,16 @@ async function cleanCutout(src){
     let r = 0, g = 0, b = 0, n = 0;
     for (let i = 0; i < W; i += 4) for (const y of [0, H - 1]){ const k = (y * W + i) * 4; r += a[k]; g += a[k+1]; b += a[k+2]; n++; }
     r /= n; g /= n; b /= n;
-    const near = (k, t) => { const dr = a[k]-r, dg = a[k+1]-g, db = a[k+2]-b; return dr*dr + dg*dg + db*db < t*t; };
-    const seen = new Uint8Array(W * H), q = new Int32Array(W * H); let qh = 0, qt = 0;
-    const push = i => { if (!seen[i] && near(i * 4, 60)){ seen[i] = 1; q[qt++] = i; } };
-    for (let i = 0; i < W; i++){ push(i); push((H - 1) * W + i); } for (let y = 0; y < H; y++){ push(y * W); push(y * W + W - 1); }
-    while (qh < qt){ const i = q[qh++]; a[i * 4 + 3] = 0; const xx = i % W, y = (i / W) | 0; if (xx > 0) push(i - 1); if (xx < W - 1) push(i + 1); if (y > 0) push(i - W); if (y < H - 1) push(i + W); }
-    for (let i = 0; i < W * H; i++){ if (seen[i]) continue; const xx = i % W, y = (i / W) | 0;
-      if (((xx > 0 && seen[i-1]) || (xx < W-1 && seen[i+1]) || (y > 0 && seen[i-W]) || (y < H-1 && seen[i+W])) && near(i * 4, 110)) a[i * 4 + 3] = 110; }
+    const k0 = key && KEYS[key], onKey = k0 && k0.is(r, g, b) > 80;
+    if (onKey) keyOut(a, W, H, key);               // the AI used the green screen: take out every bit of it
+    else {                                          // plain (usually white) background: clear from the edges, then the closed-in gaps
+      const near = (k, t) => { const dr = a[k]-r, dg = a[k+1]-g, db = a[k+2]-b; return dr*dr + dg*dg + db*db < t*t; };
+      const seen = new Uint8Array(W * H), q = new Int32Array(W * H); let qh = 0, qt = 0;
+      const push = i => { if (!seen[i] && near(i * 4, 60)){ seen[i] = 1; q[qt++] = i; } };
+      for (let i = 0; i < W; i++){ push(i); push((H - 1) * W + i); } for (let y = 0; y < H; y++){ push(y * W); push(y * W + W - 1); }
+      while (qh < qt){ const i = q[qh++]; a[i * 4 + 3] = 0; const xx = i % W, y = (i / W) | 0; if (xx > 0) push(i - 1); if (xx < W - 1) push(i + 1); if (y > 0) push(i - W); if (y < H - 1) push(i + W); }
+      softEdges(a, W, H, k => near(k, 110));
+    }
     x.putImageData(d, 0, 0);
   }
   let x0 = W, y0 = H, x1 = -1, y1 = -1;
@@ -1953,19 +1987,51 @@ async function cleanCutout(src){
   o.getContext('2d').drawImage(c, x0, y0, o.width, o.height, 0, 0, o.width, o.height);
   return {data: o.toDataURL('image/png'), r: o.width / o.height};
 }
+function softEdges(a, W, H, near){
+  for (let i = 0; i < W * H; i++){ if (!a[i * 4 + 3]) continue; const xx = i % W, y = (i / W) | 0;
+    if (((xx > 0 && !a[(i-1)*4+3]) || (xx < W-1 && !a[(i+1)*4+3]) || (y > 0 && !a[(i-W)*4+3]) || (y < H-1 && !a[(i+W)*4+3])) && near(i * 4)) a[i * 4 + 3] = 110; }
+}
+// fix an existing cut-out: clear white gaps, or one spot the person clicked
+async function editCutout(c, fn){
+  const im = await loadImg(c.cutout.data), W = im.naturalWidth, H = im.naturalHeight, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const x = cv.getContext('2d', {willReadFrequently: true}); x.drawImage(im, 0, 0); const d = x.getImageData(0, 0, W, H);
+  if (!fn(d.data, W, H)) return false;
+  x.putImageData(d, 0, 0);
+  c.cutoutPrev = c.cutout; c.cutout = {data: cv.toDataURL('image/png'), r: c.cutout.r}; await put('chars', c);
+  for (const pg of pages){ let ch = false; for (const l of pg.layers || []) if (l.cid === c.id){ l.src = c.cutout.data; ch = true; } if (ch) savePage(pg); }
+  renderLayers(); renderSide(); thumbsSoon(); return true;
+}
+const whiteNear = a => k => a[k] > 238 && a[k+1] > 238 && a[k+2] > 238;
+function fixWhiteGaps(c){
+  const clearCount = a => { let n = 0; for (let k = 3; k < a.length; k += 4) if (!a[k]) n++; return n; };
+  return editCutout(c, (a, W, H) => { const before = clearCount(a);
+    clearGaps(a, W, H, whiteNear(a), Math.round(W * H / 5000)); softEdges(a, W, H, k => a[k] > 200 && a[k+1] > 200 && a[k+2] > 200);
+    return clearCount(a) > before; });
+}
+function eraseSpot(c, u, v){
+  return editCutout(c, (a, W, H) => {
+    const sx = Math.max(0, Math.min(W - 1, Math.round(u * W))), sy = Math.max(0, Math.min(H - 1, Math.round(v * H))), s0 = (sy * W + sx) * 4;
+    if (!a[s0 + 3]) return false;
+    const R = a[s0], G = a[s0+1], B = a[s0+2], near = k => { const dr = a[k]-R, dg = a[k+1]-G, db = a[k+2]-B; return a[k+3] && dr*dr + dg*dg + db*db < 40*40; };
+    const seen = new Uint8Array(W * H), q = new Int32Array(W * H); let qh = 0, qt = 0; q[qt++] = sy * W + sx; seen[sy * W + sx] = 1;
+    while (qh < qt){ const i = q[qh++], xx = i % W, y = (i / W) | 0; a[i * 4 + 3] = 0;
+      for (const n of [xx > 0 ? i - 1 : -1, xx < W - 1 ? i + 1 : -1, y > 0 ? i - W : -1, y < H - 1 ? i + W : -1]) if (n >= 0 && !seen[n] && near(n * 4)){ seen[n] = 1; q[qt++] = n; } }
+    softEdges(a, W, H, k => { const dr = a[k]-R, dg = a[k+1]-G, db = a[k+2]-B; return dr*dr + dg*dg + db*db < 90*90; });
+    return true; });
+}
 async function drawCutout(c){
   if (!c?.sheet || cutBusy.has(c.id)) return;
   cutBusy.add(c.id); renderSide();
   try {
-    const pose = (c.pose || '').trim();
+    const pose = (c.pose || '').trim(), key = await pickKey(c);
     let text = `Draw ${c.name} as ONE full-body comic book character cut-out, in this style: ${styleText()}.
 Draw ${c.name} exactly as on the attached APPROVED model sheet: same face, hair, body build, skin tone and outfit.
 Pose: ${pose || 'standing naturally, relaxed and friendly, body turned slightly toward the viewer, looking at the viewer'}.
 Show the whole body from the top of the head down to the feet, nothing cut off, centred, with a little space all around.
-NO background at all: a plain, flat, pure white (or see-through) background. No floor, no ground, no shadow on the ground, no scenery, no other people, no text.`;
+NO background at all: the whole background, including every gap between the arms, body and legs, is one flat, solid ${KEYS[key].name} colour, like a green screen (or see-through). Use that colour nowhere on the character. No floor, no ground, no shadow on the ground, no scenery, no other people, no text.`;
     text += charRules(c) + HAIR_RULE + neverText();
     const url = await generateImage(text, [{label: `APPROVED model sheet for ${c.name}`, data: c.sheet.data}], '2:3', {transparent: true});
-    const out = await cleanCutout(url);
+    const out = await cleanCutout(url, key);
     c.cutout = {data: out.data, r: out.r}; await put('chars', c);
     for (const pg of pages){ let ch = false; for (const l of pg.layers || []) if (l.cid === c.id){ l.src = c.cutout.data; l.r = c.cutout.r; ch = true; } if (ch) savePage(pg); }
     toast(`${c.name}'s cut-out is ready. Drag it onto the page.`);
@@ -1984,7 +2050,12 @@ function castSide(pg){
     h += `<h3>${esc(c ? c.name : 'Person')}</h3>
       <label for="laySize" style="margin:0">Size</label><input type="range" id="laySize" min="60" max="760" value="${Math.round(sel.h)}" style="accent-color:#e8352e;padding:0">
       <div class="row"><button type="button" class="small" id="layFlip">Flip</button><button type="button" class="small" id="layFwd">To front</button><button type="button" class="small" id="layBack">To back</button></div>
-      <button type="button" class="small" id="layDel">Remove from page</button>`; }
+      <button type="button" class="small" id="layDel">Remove from page</button>
+      <h3 style="margin-top:6px">White spots?</h3>
+      <div class="row"><button type="button" class="small" id="layGaps">Fix white gaps</button><button type="button" class="small${ed.erase ? ' on' : ''}" id="layErase" aria-pressed="${!!ed.erase}">${ed.erase ? 'Done erasing' : 'Erase a spot'}</button></div>
+      ${ed.erase ? '<p class="hint" style="margin:0">Click any white spot on this person to make it see-through.</p>' : ''}
+      ${c && c.cutoutPrev ? '<button type="button" class="small" id="layUnerase">Undo last fix</button>' : ''}
+      <p class="hint" style="margin:0">Fixes change this person's cut-out everywhere it's used. If "Fix white gaps" also clears something white that should stay (like a white shirt), press Undo last fix and erase the gaps one by one instead.</p>`; }
   const ok = chars.filter(c => c.sheet), no = chars.filter(c => !c.sheet);
   h += `<h3 style="margin-top:6px">Your cast</h3><p class="hint" style="margin:0">Each person is drawn on their own as a cut-out, so faces stay right. Drag one onto the page, or click it to add it.${pg.kind === 'cover' ? '' : ' (Works on any page; best on a cover page: Page ▾ → Add a cover page.)'}</p>`;
   h += `<div class="castcuts">${ok.map(c => `<div class="cutrow">
@@ -2037,6 +2108,14 @@ $('#edSide').addEventListener('click', async e => {
   const cd = e.target.closest('[data-cutdraw]'); if (cd){ drawCutout(chars.find(c => c.id === cd.dataset.cutdraw)); return; }
   if (e.target.id === 'cutAll'){ drawAllCutouts(); return; }
   const L = layerSel();
+  if (L && ['layGaps', 'layErase', 'layUnerase'].includes(e.target.id)){
+    const c = chars.find(z => z.id === L.cid); if (!c?.cutout) return;
+    if (e.target.id === 'layErase'){ ed.erase = !ed.erase; renderSide(); $('#edStage').style.cursor = ed.erase ? 'crosshair' : 'default'; return; }
+    if (e.target.id === 'layGaps'){ e.target.disabled = true; e.target.textContent = 'Fixing…'; const ok = await fixWhiteGaps(c); if (!ok){ toast('No closed-in white gaps found. Use "Erase a spot" for anything left.'); renderSide(); } else toast('White gaps cleared.'); return; }
+    if (e.target.id === 'layUnerase' && c.cutoutPrev){ c.cutout = c.cutoutPrev; delete c.cutoutPrev; await put('chars', c);
+      for (const pg2 of pages){ let ch = false; for (const l of pg2.layers || []) if (l.cid === c.id){ l.src = c.cutout.data; ch = true; } if (ch) savePage(pg2); }
+      renderLayers(); renderSide(); return; }
+  }
   if (L && ['layFlip', 'layFwd', 'layBack', 'layDel'].includes(e.target.id)){
     pushHist(); const arr = pg.layers, i = arr.indexOf(L);
     if (e.target.id === 'layFlip') L.flip = !L.flip;
@@ -2083,13 +2162,15 @@ function isDouble(key, e){ const now = Date.now(), dbl = lastDown.key === key &&
 function editBubble(id){ ed.sel = ed.editing = id; renderBubbles(); const ta = document.getElementById('bta-' + id); if (ta){ ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); } }
 stage.addEventListener('pointerdown', e => {
   if (e.button) return;
-  const lay = e.target.closest('.lay');
+  const lay = e.target.closest('.plyr');
   if (lay && !e.target.closest('.bub')){
     const L = (page().layers || []).find(l => String(l.id) === lay.dataset.l); if (!L) return;
+    if (ed.erase && ed.laySel === L.id){ e.preventDefault(); const pt = edPt(e), w = L.h * (L.r || .5); let u = (pt[0] - (L.x - w/2)) / w; const v = (pt[1] - (L.y - L.h)) / L.h; if (L.flip) u = 1 - u;
+      const c = chars.find(z => z.id === L.cid); if (c?.cutout) eraseSpot(c, u, v).then(ok => { if (!ok) toast('That spot is already see-through.'); }); return; }
     e.preventDefault(); if (ed.tool !== 'cast' || ed.laySel !== L.id){ ed.tool = 'cast'; ed.laySel = L.id; ed.panelSel = null; ed.sel = ed.editing = null; renderLayers(); renderSide(); renderTools(); renderPanels(); renderBubbles(); }
     pushHist(); stage.setPointerCapture(e.pointerId); ed.drag = {kind: 'layer', id: L.id, start: edPt(e), x0: L.x, y0: L.y, moved: false}; return;
   }
-  if (ed.tool === 'cast' && ed.laySel != null && !e.target.closest('.bub')){ ed.laySel = null; renderLayers(); renderSide(); }
+  if (ed.tool === 'cast' && ed.laySel != null && !e.target.closest('.bub')){ ed.laySel = null; ed.erase = false; $('#edStage').style.cursor = 'default'; renderLayers(); renderSide(); }
   const p = edPt(e), pg = page(), corner = e.target.closest('[data-corner]'), tip = e.target.closest('[data-tip]'), q = e.target.closest('.qbar'), bub = e.target.closest('.bub');
   if (q) return;
   if (corner || tip){ e.preventDefault(); pushHist(); stage.setPointerCapture(e.pointerId);
@@ -2173,7 +2254,7 @@ document.addEventListener('pointerdown', e => {
   if (changed){ renderBubbles(); renderPanels(); renderSide(); }
 }, true);   // capture: checked before the page redraws the clicked element   // capture: checked before the page redraws the clicked element
 stage.addEventListener('wheel', e => {
-  if (ed.tool === 'cast'){ const L = layerSel(), over = e.target.closest('.lay');
+  if (ed.tool === 'cast'){ const L = layerSel(), over = e.target.closest('.plyr');
     if (L && over && over.dataset.l === String(L.id)){ e.preventDefault(); L.h = Math.max(60, Math.min(900, L.h * (e.deltaY < 0 ? 1.05 : 1/1.05))); updateLayer(L); saveSoon(); const z = $('#laySize'); if (z) z.value = Math.round(L.h); }
     return; }
   if (ed.tool !== 'panels') return; const pn = panelAt(edPt(e));
