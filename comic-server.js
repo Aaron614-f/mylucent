@@ -154,27 +154,174 @@ module.exports = function mountComicStudio(app, { express, dataDir }) {
         try { out[s].push(JSON.parse(fs.readFileSync(path.join(ROOT, s, f), 'utf8'))); } catch (e) { console.error('Comic: could not read', s, f, e.message); }
       }
     }
+    out._sync = { boot: BOOT, seq };
     res.json(out);
   });
+/* ---------- shared change engine (the same code runs in the browser and on the server) ----------
+     A change is a small instruction on one spot of a saved document, e.g. "set panels[p1].img.cx to 120" or
+     "add this bubble after bubble b3". The server applies each instruction to its own latest copy, so two people
+     editing different things never overwrite each other. Lists of things with an id (panels, bubbles, pages' items)
+     are matched by id; lists of plain values (a panel's takes) are merged so nobody's pictures are dropped. */
+  const SYNC = (() => {
+    const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
+    const keyOf = v => isObj(v) ? (v.id != null ? 'i:' + v.id : v.src != null ? 's:' + v.src : null) : null;
+    const keyed = a => a.length > 0 && a.every(x => keyOf(x) != null);
+    const prim = a => a.every(x => x === null || typeof x !== 'object');
+    const same = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b);
+    const clone = v => v === undefined ? undefined : JSON.parse(JSON.stringify(v));
+    function diff(a, b, path = [], out = []){
+      if (same(a, b)) return out;
+      if (isObj(a) && isObj(b)){
+        for (const k of Object.keys(b)){ if (k === '_v') continue; if (!(k in a)) out.push({op: 'set', p: [...path, k], v: clone(b[k])}); else diff(a[k], b[k], [...path, k], out); }
+        for (const k of Object.keys(a)) if (k !== '_v' && !(k in b)) out.push({op: 'del', p: [...path, k]});
+        return out;
+      }
+      if (Array.isArray(a) && Array.isArray(b)){
+        if ((keyed(a) || !a.length) && (keyed(b) || !b.length)){
+          const ka = new Map(a.map(x => [keyOf(x), x])), kb = b.map(keyOf);
+          for (const k of ka.keys()) if (!kb.includes(k)) out.push({op: 'rem', p: path, k});
+          b.forEach((x, i) => { const k = kb[i]; if (!ka.has(k)) out.push({op: 'ins', p: path, v: clone(x), after: i ? kb[i - 1] : null}); else diff(ka.get(k), x, [...path, {k}], out); });
+          const oa = a.map(keyOf).filter(k => kb.includes(k)), ob = kb.filter(k => ka.has(k));
+          if (!same(oa, ob)) out.push({op: 'ord', p: path, v: kb});
+          return out;
+        }
+        if (prim(a) && prim(b)){ out.push({op: 'arr', p: path, v: clone(b), rem: a.filter(x => !b.includes(x))}); return out; }
+      }
+      out.push({op: 'set', p: path, v: clone(b)}); return out;
+    }
+    function walk(doc, path){
+      let cur = doc;
+      for (const seg of path){
+        if (cur == null || typeof cur !== 'object') return undefined;
+        cur = isObj(seg) ? (Array.isArray(cur) ? cur.find(x => keyOf(x) === seg.k) : undefined) : cur[seg];
+      }
+      return cur;
+    }
+    function apply(doc, ops){
+      for (const o of ops || []){
+        const p = Array.isArray(o.p) ? o.p : [];
+        if (o.op === 'set' || o.op === 'del'){
+          if (!p.length) continue;
+          const parent = walk(doc, p.slice(0, -1)), last = p[p.length - 1];
+          if (parent == null || typeof parent !== 'object') continue;
+          if (isObj(last)){ if (!Array.isArray(parent)) continue; const i = parent.findIndex(x => keyOf(x) === last.k); if (i < 0) continue; if (o.op === 'del') parent.splice(i, 1); else parent[i] = clone(o.v); continue; }
+          if (typeof last !== 'string' && typeof last !== 'number') continue;
+          if (last === '__proto__' || last === 'constructor' || last === 'prototype') continue;
+          if (o.op === 'del') delete parent[last]; else parent[last] = clone(o.v);
+          continue;
+        }
+        let arr = walk(doc, p);
+        if (!Array.isArray(arr)){
+          if (o.op !== 'ins' && o.op !== 'arr') continue;
+          const parent = walk(doc, p.slice(0, -1)), last = p[p.length - 1];
+          if (!parent || typeof parent !== 'object' || isObj(last) || last === '__proto__' || last === 'constructor' || last === 'prototype') continue;
+          arr = parent[last] = [];
+        }
+        if (o.op === 'rem'){ const i = arr.findIndex(x => keyOf(x) === o.k); if (i >= 0) arr.splice(i, 1); }
+        else if (o.op === 'ins'){
+          const k = keyOf(o.v); if (k == null) continue;
+          const j = arr.findIndex(x => keyOf(x) === k); if (j >= 0){ arr[j] = clone(o.v); continue; }
+          const a = o.after == null ? -1 : arr.findIndex(x => keyOf(x) === o.after);
+          arr.splice(o.after == null ? 0 : a < 0 ? arr.length : a + 1, 0, clone(o.v));
+        }
+        else if (o.op === 'ord'){
+          const pos = new Map((o.v || []).map((k, i) => [k, i]));
+          const listed = arr.filter(x => pos.has(keyOf(x))).sort((x, y) => pos.get(keyOf(x)) - pos.get(keyOf(y))), rest = arr.filter(x => !pos.has(keyOf(x)));
+          arr.splice(0, arr.length, ...listed, ...rest);
+        }
+        else if (o.op === 'arr'){
+          const full = Array.isArray(o.v) ? o.v : [], rem = Array.isArray(o.rem) ? o.rem : [];
+          const extra = arr.filter(x => !full.includes(x) && !rem.includes(x));
+          arr.splice(0, arr.length, ...clone(full), ...extra);
+        }
+      }
+      return doc;
+    }
+    // a panel's picture is remembered by its address (src) as well as its place in the takes list, so merged lists stay right
+    function fixup(store, doc, trust){
+      if (store !== 'pages' || !doc || !Array.isArray(doc.panels)) return doc;
+      for (const pn of doc.panels){
+        if (!pn || typeof pn !== 'object') continue;
+        if (!Array.isArray(pn.takes)) pn.takes = [];
+        const im = pn.img;
+        if (im && typeof im === 'object' && !im.upload){
+          if (trust === 'take'){ if (pn.takes[im.take]) im.src = pn.takes[im.take]; }
+          else if (im.src){ let i = pn.takes.indexOf(im.src); if (i < 0){ pn.takes.push(im.src); i = pn.takes.length - 1; } im.take = i; }
+        }
+        if (!(pn.pick >= 0 && pn.pick < pn.takes.length)) pn.pick = Math.max(0, pn.takes.length - 1);
+      }
+      return doc;
+    }
+    return {diff, apply, fixup, clone, same};
+  })();
+  
+
+  // ---------- the server holds the real copy: browsers send small changes, the server applies them ----------
+  const BOOT = crypto.randomBytes(6).toString('hex');   // a new id after every restart, so browsers know to reload
+  let seq = 0; const changes = [];                       // recent changes: {seq, store, id, v, deleted, by}
+  function logChange(store, id, v, deleted, by) { changes.push({ seq: ++seq, store, id, v, deleted: !!deleted, by: String(by || '').slice(0, 40) }); if (changes.length > 3000) changes.splice(0, changes.length - 3000); }
+  const busy = new Map();                                // panel id -> {by, until}: someone is drawing it
+  const embedPics = (o) => { for (const k of Object.keys(o)) { const v = o[k];
+    if (typeof v === 'string' && v.startsWith('data:image/')) { try { o[k] = saveDataUrl(v); } catch (e) {} }
+    else if (v && typeof v === 'object') embedPics(v); } };
+  function readDoc(store, id) { try { return JSON.parse(fs.readFileSync(docFile(store, id), 'utf8')); } catch (e) { return null; } }
+  function writeDoc(store, id, doc) { const file = docFile(store, id), tmp = file + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(doc)); fs.renameSync(tmp, file); }
+
+  app.get('/api/comic/doc/:store/:id', needLogin, (req, res) => {
+    const { store, id } = req.params;
+    if (!STORES.includes(store) || !okId(id)) return res.status(400).json({ error: 'Bad request.' });
+    const doc = readDoc(store, id); if (!doc) return res.status(404).json({ error: 'Not found.', gone: true });
+    res.json({ doc });
+  });
+  // apply a list of changes to the server's latest copy (Node runs one request at a time here, so nothing interleaves)
+  app.post('/api/comic/ops/:store/:id', needLogin, big, (req, res) => {
+    const { store, id } = req.params, ops = req.body && req.body.ops, by = req.body && req.body.by;
+    if (!STORES.includes(store) || !okId(id) || !Array.isArray(ops) || ops.length > 5000) return res.status(400).json({ error: 'Bad save request.' });
+    try {
+      let doc = readDoc(store, id);
+      const put = ops.find((o) => o && o.op === 'put');
+      if (put) { if (!put.v || typeof put.v !== 'object' || String(put.v.id) !== id) return res.status(400).json({ error: 'Bad save request.' });
+        doc = doc ? SYNC.apply(doc, SYNC.diff(doc, put.v).filter((o) => o.op !== 'del' && o.op !== 'rem')) : SYNC.clone(put.v); }
+      if (!doc) return res.status(404).json({ error: 'That item was deleted by someone else.', gone: true });
+      SYNC.apply(doc, ops.filter((o) => o && o.op !== 'put'));
+      doc.id = id; SYNC.fixup(store, doc, 'src'); embedPics(doc);
+      doc._v = (doc._v || 0) + 1;
+      writeDoc(store, id, doc); logChange(store, id, doc._v, false, by);
+      res.json({ ok: true, doc, seq });
+    } catch (e) { console.error('Comic: save failed', e.message); res.status(500).json({ error: 'The server could not save. ' + e.message }); }
+  });
+  // whole-document save (backups being restored); pictures are moved into their own files
   app.put('/api/comic/doc/:store/:id', needLogin, big, (req, res) => {
     const { store, id } = req.params, doc = req.body;
     if (!STORES.includes(store) || !okId(id) || !doc || typeof doc !== 'object' || String(doc.id) !== id) return res.status(400).json({ error: 'Bad save request.' });
     try {
-      // any picture still embedded in the document is moved into its own file
-      const walk = (o) => { for (const k of Object.keys(o)) { const v = o[k];
-        if (typeof v === 'string' && v.startsWith('data:image/')) { try { o[k] = saveDataUrl(v); } catch (e) {} }
-        else if (v && typeof v === 'object') walk(v); } };
-      walk(doc);
-      const file = docFile(store, id), tmp = file + '.tmp';
-      fs.writeFileSync(tmp, JSON.stringify(doc)); fs.renameSync(tmp, file);
-      res.json({ ok: true });
+      embedPics(doc); const old = readDoc(store, id); doc._v = ((old && old._v) || 0) + 1;
+      writeDoc(store, id, doc); logChange(store, id, doc._v, false, req.query.by);
+      res.json({ ok: true, doc });
     } catch (e) { console.error('Comic: save failed', e.message); res.status(500).json({ error: 'The server could not save. ' + e.message }); }
   });
   app.delete('/api/comic/doc/:store/:id', needLogin, (req, res) => {
     const { store, id } = req.params;
     if (!STORES.includes(store) || !okId(id)) return res.status(400).json({ error: 'Bad request.' });
-    try { fs.rmSync(docFile(store, id), { force: true }); res.json({ ok: true }); }
+    try { fs.rmSync(docFile(store, id), { force: true }); logChange(store, id, 0, true, req.query.by); res.json({ ok: true }); }
     catch (e) { res.status(500).json({ error: e.message }); }
+  });
+  // "what changed since I last looked?" - asked every few seconds by each open browser
+  app.get('/api/comic/changes', needLogin, (req, res) => {
+    const since = Number(req.query.since) || 0, now = Date.now();
+    for (const [k, b] of busy) if (b.until < now) busy.delete(k);
+    const reset = req.query.boot !== BOOT || since > seq || (changes.length && since < changes[0].seq - 1);
+    const list = reset ? [] : changes.filter((c) => c.seq > since);
+    // only the newest change per item matters
+    const last = new Map(); for (const c of list) last.set(c.store + '/' + c.id, c);
+    res.json({ boot: BOOT, seq, reset, changes: [...last.values()], busy: Object.fromEntries([...busy].map(([k, b]) => [k, b.by])) });
+  });
+  // someone started / finished drawing a panel
+  app.post('/api/comic/busy', needLogin, express.json(), (req, res) => {
+    const { id, on, by } = req.body || {};
+    if (!okId(id)) return res.status(400).json({ error: 'Bad request.' });
+    if (on) busy.set(String(id), { by: String(by || '').slice(0, 40), until: Date.now() + 4 * 60 * 1000 }); else busy.delete(String(id));
+    res.json({ ok: true });
   });
 
   // ---------- AI ----------
