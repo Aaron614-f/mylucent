@@ -81,6 +81,8 @@ textarea{resize:vertical;min-height:90px}
 .err{background:light-dark(#ffe3e1,#4a1d1b);border:2px solid var(--red);border-radius:6px;padding:10px 12px;font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}
 .pgtitle{font:24px Bangers,Impact,sans-serif;letter-spacing:1px;margin-right:4px}
 .pstrip{position:sticky;bottom:0;z-index:20;background:var(--panel);border-top:4px solid var(--line);padding:8px max(3vw,12px) 10px;margin-top:18px}
+.pclose{flex:none;align-self:flex-start;width:32px;min-height:32px;height:32px;padding:0;border-radius:999px;font-size:18px;line-height:1;box-shadow:2px 2px 0 var(--line)}
+.pshow{position:fixed;right:16px;bottom:0;z-index:20;min-height:40px;padding:0 16px;border-radius:10px 10px 0 0;border-bottom:0;background:var(--yellow,#ffd43b);font:800 14px 'Nunito Sans',sans-serif;box-shadow:3px 0 0 var(--line)}
 .pstripin{max-width:1400px;margin:0 auto;display:flex;gap:10px;align-items:center}
 .parrow{flex:none;width:44px;min-height:44px;padding:0;border-radius:50%;background:var(--yellow,#ffd43b);font-size:22px;line-height:1}
 .pages{flex:1;min-width:0;display:flex;gap:14px;overflow-x:auto;padding:12px 4px 8px;scroll-behavior:smooth;align-items:flex-start}
@@ -256,9 +258,9 @@ body>.toast{position:fixed;left:16px;right:16px;bottom:16px;margin:0;border-radi
 .gal [data-gal]:hover{outline:3px solid var(--red)}
 .sphead{display:flex;align-items:center;justify-content:space-between;gap:8px}.sphead h3{margin:0}
 .sphead .small{min-height:34px;width:34px;padding:0;font-size:18px}
-.sidepics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;max-height:calc(100vh - 330px);min-height:160px;overflow-y:auto;padding:2px 6px 6px 2px;align-content:start}
-.sidepics button{padding:0;aspect-ratio:1/1;min-height:0;overflow:hidden;box-shadow:2px 2px 0 var(--line);cursor:grab;display:block}
-.sidepics img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+.sidepics{display:grid;grid-template-columns:repeat(auto-fill,minmax(80px,1fr));grid-auto-rows:84px;gap:8px;max-height:calc(100vh - 330px);min-height:180px;overflow-y:auto;overflow-x:hidden;padding:2px 6px 6px 2px;align-content:start}
+.sidepics button{position:relative;display:block;width:100%;height:100%;padding:0;margin:0;min-height:0;min-width:0;overflow:hidden;box-shadow:2px 2px 0 var(--line);cursor:grab;background:#eee}
+.sidepics img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
 .sidepics button:hover{outline:3px solid #e8352e}
 .idrow{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;align-items:start;padding:10px 12px;border:2px solid var(--line);border-radius:6px;background:var(--bg)}
 .idrow input{width:22px;height:22px;margin:2px 0 0;accent-color:#e8352e}
@@ -333,8 +335,10 @@ body>.toast{position:fixed;left:16px;right:16px;bottom:16px;margin:0;border-radi
     <button type="button" class="parrow" id="pgLeft" aria-label="Scroll pages left">‹</button>
     <div class="pages" id="pages"></div>
     <button type="button" class="parrow" id="pgRight" aria-label="Scroll pages right">›</button>
+    <button type="button" class="pclose" id="stripClose" aria-label="Hide the pages bar" title="Hide the pages bar">×</button>
   </div>
 </section>
+<button type="button" class="pshow" id="stripOpen" hidden aria-label="Show the pages bar">▴ Pages</button>
 
 <div id="printArea"></div>
 <dialog id="galDlg" class="hub" style="width:min(980px,96vw)"><div class="hubin">
@@ -676,7 +680,44 @@ function shrink(src, max=1024, box=null){ return new Promise((res, rej) => {
     if (isFile) URL.revokeObjectURL(url); res(c.toDataURL('image/jpeg', .9)); };
   img.onerror = () => { if (isFile) URL.revokeObjectURL(url); rej(new Error('Could not read that photo')); };
   img.src = url; }); }
-const loadImg = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
+const loadImg = src => new Promise((res, rej) => { const i = new Image(); i.decoding = 'async'; i.onload = () => res(i); i.onerror = rej; i.src = src; });
+/* ---------- small copies of pictures, for lists and thumbnails (big pictures are slow to show in a grid) ---------- */
+const smallMem = new Map();             // key -> Promise<objectURL>
+let thumbDB = null;
+function tdb(){
+  if (!thumbDB) thumbDB = new Promise(res => { try { const r = indexedDB.open('cs-small', 1); r.onupgradeneeded = () => r.result.createObjectStore('img'); r.onsuccess = () => res(r.result); r.onerror = () => res(null); } catch { res(null); } });
+  return thumbDB;
+}
+async function tget(k){ const db = await tdb(); if (!db) return null; return new Promise(res => { try { const q = db.transaction('img').objectStore('img').get(k); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); } catch { res(null); } }); }
+async function tput(k, v){ const db = await tdb(); if (!db) return; try { db.transaction('img', 'readwrite').objectStore('img').put(v, k); } catch {} }
+const smallKey = (src, size) => size + '|' + (src.startsWith('data:') ? 'd' + src.length + src.slice(-64) : src);
+function small(src, size = 300){
+  if (!src) return Promise.resolve('');
+  const k = smallKey(src, size); if (smallMem.has(k)) return smallMem.get(k);
+  const job = (async () => {
+    const keep = !src.startsWith('data:'), had = keep && await tget(k);
+    if (had) return URL.createObjectURL(had);
+    try {
+      const blob = await (await fetch(src)).blob();
+      const bm = await createImageBitmap(blob);
+      const r = Math.min(1, size / Math.max(bm.width, bm.height)), w = Math.max(1, Math.round(bm.width * r)), h = Math.max(1, Math.round(bm.height * r));
+      const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(bm, 0, 0, w, h); bm.close && bm.close();
+      const out = await new Promise(res => c.toBlob(res, 'image/jpeg', .82));
+      if (keep && out) tput(k, out);
+      return out ? URL.createObjectURL(out) : src;
+    } catch { return src; }
+  })();
+  smallMem.set(k, job); return job;
+}
+// <img data-small="src"> fills in with a small copy once it scrolls into view
+const lazyIO = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(en => { if (!en.isIntersecting) return; const im = en.target; lazyIO.unobserve(im);
+  small(im.dataset.small, +(im.dataset.size || 300)).then(u => { if (im.dataset.small) im.src = u; }); }), {rootMargin: '200px'}) : null;
+function hydrate(root = document){
+  root.querySelectorAll('img[data-small]:not([data-hyd])').forEach(im => { im.dataset.hyd = 1; if (lazyIO) lazyIO.observe(im); else small(im.dataset.small).then(u => im.src = u); });
+}
+new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1){ if (n.matches?.('img[data-small]')) hydrate(n.parentNode); else if (n.querySelector?.('img[data-small]')) hydrate(n); } })
+  .observe(document.documentElement, {childList: true, subtree: true});
+const lazy = (src, size = 300, extra = '') => `<img data-small="${esc(src)}" data-size="${size}" alt="" ${extra}>`;
 const b64 = d => d.split(',')[1];
 const mimeOf = d => d.slice(5, d.indexOf(';'));
 const toBlob = async d => (await fetch(d)).blob();
@@ -857,7 +898,7 @@ function renderList(kind){
   $(K.el).innerHTML = list.length ? list.map(c => {
     const thumb = c.sheet?.data || c.photos[0]?.data || (c.sides || []).find(x => x.photos.length)?.photos[0]?.data;
     return `<div class="char">
-      ${thumb ? `<img class="ph" src="${thumb}" alt="">` : '<div class="thumb"></div>'}
+      ${thumb ? lazy(thumb, 360, 'class="ph"') : '<div class="thumb"></div>'}
       <div><div class="code">${esc(c.name)}</div>
         ${c.sheet ? '<span class="badge ok">✓ Look approved</span>' : '<span class="badge no">Needs approval</span>'}
         <div class="acts"><button class="small" type="button" data-edit="${esc(c.id)}">${c.sheet ? 'Open' : 'Approve look'}</button>
@@ -878,7 +919,7 @@ function renderChars(){ renderList('char'); renderBgs(); $('#nCast').textContent
 /* ---------- backgrounds: plain photos, used blurred behind the characters ---------- */
 const bgLabel = (b, i) => b.name || `Background ${i + 1}`;
 function renderBgs(){
-  $('#places').innerHTML = places.length ? places.map((b, i) => `<div class="bgt"><img src="${b.data}" alt="">
+  $('#places').innerHTML = places.length ? places.map((b, i) => `<div class="bgt">${lazy(b.data, 300)}
     <input data-bgname="${esc(b.id)}" value="${esc(b.name || '')}" placeholder="Name (optional)" aria-label="Name for this background">
     <button type="button" class="small x" data-bgdel="${esc(b.id)}" aria-label="Delete this background" title="Delete">×</button></div>`).join('')
     : '<div class="empty" style="grid-column:1/-1">No backgrounds yet. Add photos of your places.</div>';
@@ -1495,13 +1536,20 @@ function renderPages(){
 const thumbs = new Map();   // page id -> {key, url}
 const thumbKey = pg => JSON.stringify([pg.gutter, pg.panels.map(pn => [pn.pts, (srcOf(pn) || '').slice(-60), pn.img && [pn.img.cx, pn.img.cy, pn.img.s]]), pg.bubbles.map(b => [b.x, b.y, b.text, b.type, b.bw, b.bh, b.tx, b.ty])]);
 let thumbT = null, thumbBusy = false;
-function thumbsSoon(ms = 700){ clearTimeout(thumbT); thumbT = setTimeout(makeThumbs, ms); }
+function thumbsSoon(ms = 1500){ clearTimeout(thumbT); thumbT = setTimeout(makeThumbs, ms); }
+const idle = () => new Promise(r => (window.requestIdleCallback || (f => setTimeout(f, 30)))(() => r(), {timeout: 800}));
+const hashStr = t => { let h = 2166136261; for (let i = 0; i < t.length; i++){ h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36) + t.length; };
 async function makeThumbs(){
   if (thumbBusy){ thumbsSoon(); return; } thumbBusy = true;
   try {
-    for (const pg of pages.slice()){
+    const order = [page()].concat(pages.filter(p => p !== page()));   // the page you're on first
+    for (const pg of order){
+      if (!pages.includes(pg)) continue;
       const key = thumbKey(pg), had = thumbs.get(pg.id); if (had && had.key === key) continue;
-      let url = ''; try { url = await renderPagePNG(pg, 240); } catch {}
+      const dk = 'page|' + hashStr(key);
+      let url = '', saved = await tget(dk);
+      if (saved) url = URL.createObjectURL(saved);
+      else { await idle(); try { url = await renderPagePNG(pg, 240); const b = await (await fetch(url)).blob(); tput(dk, b); } catch {} }
       thumbs.set(pg.id, {key, url});
       const i = pages.indexOf(pg), el = document.querySelector(`#pages [data-pg="${i}"] .mini`); if (el && url) el.innerHTML = `<img src="${url}" alt="">`;
     }
@@ -1515,6 +1563,10 @@ $('#pages').addEventListener('click', e => {
     return deletePage(i); }
   const b = e.target.closest('[data-pg]'); if (!b) return; const i = +b.dataset.pg; if (i === cur) return; cur = i; ls.set('cs.cur', cur); hidePeek(); renderPages();
 });
+function showStrip(on){ document.querySelector('.pstrip').hidden = !on; $('#stripOpen').hidden = on; ls.set('cs.strip', on ? '1' : '0'); if (on) thumbsSoon(0); }
+$('#stripClose').onclick = () => showStrip(false);
+$('#stripOpen').onclick = () => showStrip(true);
+if (ls.get('cs.strip') === '0') showStrip(false);
 $('#pgLeft').onclick = () => $('#pages').scrollBy({left: -$('#pages').clientWidth * .8});
 $('#pgRight').onclick = () => $('#pages').scrollBy({left: $('#pages').clientWidth * .8});
 // hover: a bigger look at the page
@@ -1613,6 +1665,7 @@ function allPictures(){
   pages.forEach(pg => pg.panels.forEach(pn => pn.takes.forEach(src => { if (!seen.has(src)){ seen.add(src); out.push({src, kind: 'take'}); } })));
   return out.slice(0, 60);
 }
+let lastSide = '';
 function renderSide(){
   const pg = page(); let h = '';
   if (ed.tool === 'slice'){
@@ -1637,11 +1690,11 @@ function renderSide(){
       const pics = everyPicture();
       h += `<div class="sphead"><h3>All pictures</h3><button type="button" class="small fit" id="spClose" aria-label="Close pictures">×</button></div>
         <p class="hint" style="margin:0">Drag a picture onto any panel, or click one to put it in ${pn ? `panel ${panelNo(pg, pn)}` : 'the next empty panel'}.</p>
-        <div class="sidepics">${pics.length ? pics.map((src, i) => `<button type="button" data-sp="${i}" draggable="true" aria-label="Picture ${i+1}"><img src="${src}" alt="" loading="lazy"></button>`).join('') : '<p class="hint" style="margin:0;grid-column:1/-1">No pictures yet.</p>'}</div>
+        <div class="sidepics">${pics.length ? pics.map((src, i) => `<button type="button" data-sp="${i}" draggable="true" aria-label="Picture ${i+1}">${lazy(src, 240)}</button>`).join('') : '<p class="hint" style="margin:0;grid-column:1/-1">No pictures yet.</p>'}</div>
         <div class="row"><label class="btn small" style="cursor:pointer;position:relative">+ Add pictures<input type="file" id="spUpload" accept="image/*" multiple style="position:absolute;opacity:0;width:1px;height:1px"></label><button type="button" class="small" id="edGal">Delete pictures…</button></div>`;
     } else h += `<button type="button" class="small" id="spOpen" style="margin-top:4px">Choose from all pictures</button><p class="hint" style="margin:0">Opens your pictures here, so you can drag them onto the panels. You can also drag a photo from your computer straight onto a panel.</p>`;
   }
-  $('#edSide').innerHTML = h;
+  if (h !== lastSide){ lastSide = h; $('#edSide').innerHTML = h; }
 }
 
 /* tools & history */
@@ -1853,7 +1906,7 @@ let galFor = 'page';
 function openGallery(forWhat){
   galFor = forWhat; const pics = everyPicture();
   $('#galHint').textContent = forWhat === 'panel' ? 'Click a picture to use it in this panel.' : 'Click a picture to put it in the selected panel (or the next empty one). You can also drag one onto a panel.';
-  $('#galGrid').innerHTML = pics.length ? pics.map((src, i) => `<div class="galt"><button type="button" data-gal="${i}" draggable="true" aria-label="Picture ${i+1}"><img src="${src}" alt="" loading="lazy"></button><button type="button" class="x" data-galdel="${i}" aria-label="Delete picture ${i+1}" title="Delete this picture">×</button></div>`).join('') : '<p class="hint" style="margin:0">No pictures yet. Draw a panel, or add your own.</p>';
+  $('#galGrid').innerHTML = pics.length ? pics.map((src, i) => `<div class="galt"><button type="button" data-gal="${i}" draggable="true" aria-label="Picture ${i+1}">${lazy(src, 320)}</button><button type="button" class="x" data-galdel="${i}" aria-label="Delete picture ${i+1}" title="Delete this picture">×</button></div>`).join('') : '<p class="hint" style="margin:0">No pictures yet. Draw a panel, or add your own.</p>';
   $('#galDlg').showModal();
 }
 $('#openGallery').onclick = () => { ed.tool = 'panels'; ed.pics = true; renderTools(); renderPanels(); renderSide(); $('#edSide').scrollIntoView({block: 'nearest'}); };
@@ -1920,13 +1973,14 @@ async function deletePage(i){
 }
 
 /* ---------- page image (download + print) ---------- */
+const smallFor = src => small(src, 512);
 async function renderPagePNG(pg, W = 1600){
   try { await Promise.all([document.fonts.load('700 20px "Comic Neue"'), document.fonts.load('20px Bangers')]); } catch {}
   const small = W < 800, k = W / PW, c = document.createElement('canvas'); c.width = W; c.height = Math.round(PH * k);
   const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.scale(k, k);
   for (const pn of pg.panels){
     const ins = G.inset(pn.pts, (pg.gutter || 12)/2), path = new Path2D(G.path(ins)), src = srcOf(pn);
-    if (src && pn.img){ const im = await loadImg(src), m = pn.img; x.save(); x.clip(path); x.drawImage(im, m.cx - m.w*m.s/2, m.cy - m.h*m.s/2, m.w*m.s, m.h*m.s); x.restore(); }
+    if (src && pn.img){ const im = await loadImg(small ? await smallFor(src) : src), m = pn.img; x.save(); x.clip(path); x.drawImage(im, m.cx - m.w*m.s/2, m.cy - m.h*m.s/2, m.w*m.s, m.h*m.s); x.restore(); }
     x.lineWidth = 5; x.lineJoin = 'round'; x.strokeStyle = '#141414'; x.stroke(path);
   }
   for (const b of pg.bubbles){
@@ -2048,7 +2102,7 @@ function renderBg(){
   const pn = curPanel(), pick = photoPick(pn);
   $('#pBgBox').hidden = !places.length;
   $('#pBgPick').innerHTML = `<button type="button" class="none${pick ? '' : ' on'}" data-bgp="" title="No photo: the AI draws a background" aria-label="No photo">∅</button>` +
-    places.map((b, i) => `<button type="button" data-bgp="${esc(b.id)}"${pick === b ? ' class="on"' : ''} title="${esc(bgLabel(b, i))}"><img src="${b.data}" alt="${esc(bgLabel(b, i))}"></button>`).join('');
+    places.map((b, i) => `<button type="button" data-bgp="${esc(b.id)}"${pick === b ? ' class="on"' : ''} title="${esc(bgLabel(b, i))}">${lazy(b.data, 120)}</button>`).join('');
   $('#pFrameRow').hidden = !pick; if (pick) drawFramePrev(pn, pick);
 }
 const photoPick = pn => places.find(b => b.id === pn.bgPhoto) || null;
@@ -2200,7 +2254,7 @@ function contSources(pn){
 }
 $('#contOpen').onclick = () => {
   const list = contSources(curPanel());
-  $('#contPick').innerHTML = list.map((x, i) => `<button type="button" data-cont="${i}" title="${esc(x.label)}" aria-label="${esc(x.label)}"${i === 0 ? ' class="on"' : ''}><img src="${x.src}" alt=""></button>`).join('');
+  $('#contPick').innerHTML = list.map((x, i) => `<button type="button" data-cont="${i}" title="${esc(x.label)}" aria-label="${esc(x.label)}"${i === 0 ? ' class="on"' : ''}>${lazy(x.src, 120)}</button>`).join('');
   $('#contBar').dataset.on = 1; $('#contBar').hidden = false;
 };
 $('#contCancel').onclick = () => { delete $('#contBar').dataset.on; $('#contBar').hidden = true; };
