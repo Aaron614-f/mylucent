@@ -266,6 +266,7 @@ body>.toast{position:fixed;left:16px;right:16px;bottom:16px;margin:0;border-radi
 .gal .x.sure{width:auto;padding:0 10px;font-size:13px;background:#e8352e;color:#fff}
 .gal img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
 .gal [data-gal]:hover{outline:3px solid var(--red)}
+.utab{border-collapse:collapse;width:100%;font-size:14px}.utab th,.utab td{padding:5px 8px;border-bottom:1px solid #ddd;text-align:right;white-space:nowrap}.utab thead th{font-size:12px;color:#5b5560}
 .sphead{display:flex;align-items:center;justify-content:space-between;gap:8px}.sphead h3{margin:0}
 .sphead .small{min-height:34px;width:34px;padding:0;font-size:18px}
 .sidepics{display:grid;grid-template-columns:repeat(auto-fill,minmax(80px,1fr));grid-auto-rows:84px;gap:8px;max-height:max(200px,calc(100vh - 560px));min-height:120px;overflow-y:auto;overflow-x:hidden;padding:2px 6px 6px 2px;align-content:start}
@@ -562,6 +563,16 @@ body>.toast{position:fixed;left:16px;right:16px;bottom:16px;margin:0;border-radi
   <form method="dialog" id="setForm">
     <h2>AI &amp; saving</h2>
     <div id="srvInfo" class="stack"></div>
+    <div class="stack" style="gap:8px" id="qualBox">
+      <h3 style="margin:6px 0 0">Picture quality</h3>
+      <div class="row">
+        <div><label for="qSheet">Character sheets</label><select id="qSheet" data-q="sheet"></select></div>
+        <div><label for="qCutout">Cover cut-outs</label><select id="qCutout" data-q="cutout"></select></div>
+        <div><label for="qOther">Everything else</label><select id="qOther" data-q="other"></select></div>
+      </div>
+      <p class="hint" style="margin:0">OpenAI's price for one tall or wide picture: low about 0.5¢ · medium about 4¢ · high about 16.5¢, plus a little for the reference pictures sent with it. "Auto" lets OpenAI choose (often high). Shared with everyone using this book.</p>
+    </div>
+    <div id="usageBox" class="stack" style="gap:8px"></div>
     <div class="end"><button type="button" id="logoutBtn">Log out</button><button type="submit" class="primary">Close</button></div>
   </form>
 </dialog>
@@ -849,6 +860,9 @@ const lockPanel = (id, on) => fetch('/api/comic/busy', {method: 'POST', credenti
 window.addEventListener('beforeunload', e => { if (pending){ e.preventDefault(); e.returnValue = ''; } });
 
 let chars = [], pages = [], book = {id:'book', title:'', style:'classic', styleNotes:''}, cur = 0;
+// picture quality: high where detail is copied everywhere (character sheets, cover cut-outs), medium for the rest
+const QUALITY_DEFAULT = {sheet: 'high', cutout: 'high', other: 'medium'};
+const qualityFor = kind => { const q = {...QUALITY_DEFAULT, ...(book.quality || {})}; return kind === 'Model sheet' ? q.sheet : kind === 'Cast cut-out' ? q.cutout : q.other; };
 const page = () => pages[cur];
 const saveBook = () => put('meta', book);
 const savePage = p => put('pages', p);
@@ -863,7 +877,28 @@ function fillSettings(){
          <p style="margin:0">Add <b>OPENAI_API_KEY</b> (or <b>GEMINI_API_KEY</b>) in Railway → your myLucent service → Variables, then redeploy.</p>`) +
     `<p class="hint" style="margin:0">Your key stays on the server and is never sent to this page. Characters, pages and pictures are saved on the server's volume, so they survive every redeploy and show up on any device you log in from.</p>`;
 }
-$('#openSettings').onclick = () => { fillSettings(); $('#setDlg').showModal(); };
+$('#openSettings').onclick = () => { fillSettings(); fillQuality(); $('#setDlg').showModal(); loadUsage(); };
+function fillQuality(){
+  const q = {...QUALITY_DEFAULT, ...(book.quality || {})}, opts = [['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['auto', 'Auto']];
+  $('#qualBox').hidden = srv.provider === 'gemini';
+  document.querySelectorAll('[data-q]').forEach(sel => { sel.innerHTML = opts.map(([v, l]) => `<option value="${v}"${q[sel.dataset.q] === v ? ' selected' : ''}>${l}</option>`).join(''); });
+}
+document.querySelectorAll('[data-q]').forEach(sel => sel.onchange = () => { book.quality = {...QUALITY_DEFAULT, ...(book.quality || {}), [sel.dataset.q]: sel.value}; saveBook(); toast('Picture quality saved.'); });
+const money = v => '$' + (v >= 1 ? v.toFixed(2) : v.toFixed(3));
+async function loadUsage(){
+  const box = $('#usageBox'); box.innerHTML = '<p class="hint" style="margin:0">Loading usage…</p>';
+  let u; try { u = await api('GET', '/api/comic/usage?tz=' + new Date().getTimezoneOffset()); } catch (e){ box.innerHTML = `<p class="hint" style="margin:0">Couldn't load usage: ${esc(e.message)}</p>`; return; }
+  const row = (label, x) => `<tr><th scope="row" style="text-align:left">${label}</th><td>${x.pictures}</td><td>${x.writing}</td><td><b>${money(x.cost)}</b>${x.unknown ? '*' : ''}</td></tr>`;
+  const kinds = Object.entries(u.byKind).sort((a, b) => b[1].cost - a[1].cost);
+  box.innerHTML = `<h3 style="margin:6px 0 0">AI usage</h3>
+    ${u.billed ? `<p style="margin:0"><b>OpenAI's own bill:</b> today ${money(u.billed.today)} · this month ${money(u.billed.month)}</p>` : ''}
+    ${u.billedError ? `<p class="hint" style="margin:0">Couldn't read OpenAI's bill: ${esc(u.billedError)}</p>` : ''}
+    <div class="scroll"><table class="utab"><thead><tr><th></th><th>Pictures</th><th>Writing help</th><th>Cost</th></tr></thead><tbody>
+      ${row('Today', u.today)}${row('This month', u.month)}${row('All time', u.all)}</tbody></table></div>
+    ${kinds.length ? `<details><summary>This month by type</summary><div class="scroll"><table class="utab"><thead><tr><th></th><th>Count</th><th>Cost</th><th>Each</th></tr></thead><tbody>${kinds.map(([k, x]) => `<tr><th scope="row" style="text-align:left">${esc(k)}</th><td>${x.pictures + x.writing}</td><td>${money(x.cost)}</td><td>${money(x.cost / Math.max(1, x.pictures + x.writing))}</td></tr>`).join('')}</tbody></table></div></details>` : ''}
+    ${u.recent.length ? `<details><summary>Last ${u.recent.length} uses</summary><div class="scroll"><table class="utab"><thead><tr><th>When</th><th>What</th><th>Tokens in / out</th><th>Cost</th></tr></thead><tbody>${u.recent.map(x => `<tr><td>${new Date(x.t).toLocaleString([], {day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit'})}</td><td>${esc(x.kind)}</td><td>${x.tokensIn.toLocaleString()} / ${x.tokensOut.toLocaleString()}</td><td>${x.known ? money(x.cost) : '—'}</td></tr>`).join('')}</tbody></table></div></details>` : ''}
+    <p class="hint" style="margin:0">Counted from the exact token numbers OpenAI sends back with every answer, priced at OpenAI's published rates for the picture model. ${u.since ? 'Counting since ' + new Date(u.since).toLocaleDateString() + '.' : 'Nothing counted yet: counting starts with this update.'}${u.all.unknown ? ' * Writing help is counted but has no price set.' : ''}</p>`;
+}
 document.querySelectorAll('[data-hub]').forEach(b => b.onclick = () => $('#' + b.dataset.hub).showModal());
 document.addEventListener('click', e => { const x = e.target.closest('[data-close]'); if (x) x.closest('dialog').close(); });
 // click outside a box closes it (the press and the release both have to be outside)
@@ -937,7 +972,8 @@ const toBlob = async d => (await fetch(d)).blob();
 async function generateImage(text, refs, aspect, extra = {}){
   if (!srv.ready) throw new Error(AI_MISSING);
   const sent = await Promise.all(refs.map(async r => ({label: r.label, data: await asUrl(r.data)})));
-  const more = {}; for (const k of ['base', 'mask', 'hint', 'baseLabel', 'transparent']) if (extra[k]) more[k] = extra[k];
+  const more = {}; for (const k of ['base', 'mask', 'hint', 'baseLabel', 'transparent', 'kind']) if (extra[k]) more[k] = extra[k];
+  more.quality = qualityFor(extra.kind);
   const j = await api('POST', '/api/comic/ai/image', {text, refs: sent, aspect, ...more});
   return j.url;
 }
@@ -958,9 +994,9 @@ const placeRules = (pl, forPanel) => ' ' + (forPanel ? ART_PANEL : ART_DRAW)[pl.
 const styleText = () => STYLES[book.style] + (book.styleNotes ? '. ' + book.styleNotes : '');
 
 /* ---------- AI writing help ---------- */
-async function askText(system, user, json=true){
+async function askText(system, user, json=true, kind='Writing help'){
   if (!srv.ready) throw new Error(AI_MISSING);
-  return (await api('POST', '/api/comic/ai/text', {system, user, json})).text || '';
+  return (await api('POST', '/api/comic/ai/text', {system, user, json, kind})).text || '';
 }
 const parseJSON = t => { try { return JSON.parse(t); } catch { const m = t.match(/\{[\s\S]*\}/); return m ? JSON.parse(m[0]) : null; } };
 
@@ -1057,7 +1093,7 @@ document.addEventListener('click', async e => {
   b.classList.add('wait'); b.disabled = true;
   try {
     const p = POLISH[id]();
-    let out = (await askText(p.system, p.user + text, false)).trim(); if (/^["“][^"“”]*["”]$/.test(out)) out = out.slice(1, -1).trim();
+    let out = (await askText(p.system, p.user + text, false, 'Polish button')).trim(); if (/^["“][^"“”]*["”]$/.test(out)) out = out.slice(1, -1).trim();
     if (!out) throw new Error('The AI sent back an empty answer.');
     if (target.value !== before){ toast('You changed the text while it was polishing, so I left your version.'); return; }
     target.value = out; target.dispatchEvent(new Event('input', {bubbles:true})); target.dispatchEvent(new Event('change', {bubbles:true}));
@@ -1329,7 +1365,7 @@ The sides are listed going round the room clockwise${sides.length === 4 ? ', so 
   sides.forEach(x => x.photos.slice(0, 2).forEach(q => refs.push({label: `Photo of the ${x.name} side of ${c.name}`, data: q.data})));
   if (notes && c.sheetDraft){ text += `\nThe last attempt is attached as the final image. Keep everything about it the same EXCEPT these changes: ${notes}`; refs.push({label: isPlace ? 'Previous location sheet attempt' : 'Previous model sheet attempt', data: c.sheetDraft}); }
   else if (notes) text += `\nAlso: ${notes}`;
-  try { c.sheetDraft = await generateImage(text, refs, '16:9'); recordSecs('sheet', (Date.now() - sheetStart)/1000); await put(store, c); renderChars(); }
+  try { c.sheetDraft = await generateImage(text, refs, '16:9', {kind: 'Model sheet'}); recordSecs('sheet', (Date.now() - sheetStart)/1000); await put(store, c); renderChars(); }
   catch (e) { $('#sheetErr').innerHTML = `<div class="err">${esc(e.message)}</div>`; }
   finally { sheetBusy = false; if (editing === c) renderSheet(); }
 };
@@ -2030,7 +2066,7 @@ Pose: ${pose || 'standing naturally, relaxed and friendly, body turned slightly 
 Show the whole body from the top of the head down to the feet, nothing cut off, centred, with a little space all around.
 NO background at all: the whole background, including every gap between the arms, body and legs, is one flat, solid ${KEYS[key].name} colour, like a green screen (or see-through). Use that colour nowhere on the character. No floor, no ground, no shadow on the ground, no scenery, no other people, no text.`;
     text += charRules(c) + HAIR_RULE + neverText();
-    const url = await generateImage(text, [{label: `APPROVED model sheet for ${c.name}`, data: c.sheet.data}], '2:3', {transparent: true});
+    const url = await generateImage(text, [{label: `APPROVED model sheet for ${c.name}`, data: c.sheet.data}], '2:3', {transparent: true, kind: 'Cast cut-out'});
     const out = await cleanCutout(url, key);
     c.cutout = {data: out.data, r: out.r}; await put('chars', c);
     for (const pg of pages){ let ch = false; for (const l of pg.layers || []) if (l.cid === c.id){ l.src = c.cutout.data; l.r = c.cutout.r; ch = true; } if (ch) savePage(pg); }
@@ -2714,8 +2750,8 @@ Everything outside the marked area must stay exactly as it is. Inside it, match 
   busyPanels.set(pn.id, Date.now()); lockPanel(pn.id, true); $('#panelErr').innerHTML = ''; renderPanelStage(); renderPanels(); tickProg();
   try {
     const url = whole
-      ? await generateImage(text, refs, fix.aspect, {base: baseCv.toDataURL('image/png'), baseLabel: 'THE PANEL TO COPY (keep everything; make only the one change)'})
-      : await generateImage(text, refs, fix.aspect, {base: baseCv.toDataURL('image/png'), mask: apiMask.toDataURL('image/png'), hint: hintCv.toDataURL('image/jpeg', .85), baseLabel: 'THE PANEL TO FIX (only the masked area may change)'});
+      ? await generateImage(text, refs, fix.aspect, {base: baseCv.toDataURL('image/png'), baseLabel: 'THE PANEL TO COPY (keep everything; make only the one change)', kind: fix.cont ? 'Continue scene' : 'Fix part of picture'})
+      : await generateImage(text, refs, fix.aspect, {base: baseCv.toDataURL('image/png'), mask: apiMask.toDataURL('image/png'), hint: hintCv.toDataURL('image/jpeg', .85), baseLabel: 'THE PANEL TO FIX (only the masked area may change)', kind: fix.cont ? 'Continue scene' : 'Fix part of picture'});
     recordSecs('panel', (Date.now() - busyPanels.get(pn.id)) / 1000);
     // put the untouched picture back everywhere outside the marks (soft edges), so nothing else can change
     const gen = await loadImg(url), out = mk(), o = out.getContext('2d'); o.drawImage(gen, 0, 0, fix.W, fix.H);
@@ -2772,7 +2808,7 @@ Scene: ${prompt}`;
   }
   busyPanels.set(pn.id, Date.now()); lockPanel(pn.id, true); $('#panelErr').innerHTML = ''; renderPanelStage(); renderPanels(); tickProg();
   try {
-    const img = await generateImage(text, refs, aspect); recordSecs('panel', (Date.now() - busyPanels.get(pn.id))/1000);
+    const img = await generateImage(text, refs, aspect, {kind: pg.kind === 'cover' ? 'Cover background' : 'Panel drawing'}); recordSecs('panel', (Date.now() - busyPanels.get(pn.id))/1000);
     pn.takes.push(img); remember(img);
     if (pn.takes.length > 6){ pn.takes.shift(); if (pn.img && !pn.img.upload){ pn.img.take--; if (pn.img.take < 0){ pn.img.upload = null; pn.img = null; } } }
     pn.pick = pn.takes.length-1; await savePage(pg);
@@ -2817,7 +2853,7 @@ async function polishPage(){
   if (!pg.bubbles.length && !pg.panels.some(p => p.prompt)){ toast('Nothing to polish yet. Write a panel or add a bubble first.'); return; }
   idRetry = polishPage; idOpen('Polish page', idBusy('Checking every bubble and panel on this page'));
   try {
-    const d = parseJSON(await askText(POLISH_PAGE_SYS, sc.text));
+    const d = parseJSON(await askText(POLISH_PAGE_SYS, sc.text, true, 'Polish page'));
     if (!d) throw new Error('The AI reply was not readable. Try again.');
     const changes = [];
     list(d.bubbles).forEach(x => { const b = sc.bRef.get(x.ref); const t = String(x.text || '').trim(); if (b && t && t !== b.text.trim()) changes.push({kind: 'b', target: b, from: b.text, to: t, label: `Bubble ${x.ref.slice(1)}`}); });
@@ -2844,7 +2880,7 @@ async function bubbleIdeas(b){
   const pg = page(), sc = pageScript(pg), ref = [...sc.bRef].find(([,x]) => x === b)?.[0] || 'B?';
   idRetry = () => bubbleIdeas(b); idOpen('Ideas for this bubble', idBusy('Reading the whole page for context'));
   try {
-    const d = parseJSON(await askText(BUB_IDEAS_SYS, sc.text + `\nImprove bubble ${ref}. Its current line is: "${b.text}"`));
+    const d = parseJSON(await askText(BUB_IDEAS_SYS, sc.text + `\nImprove bubble ${ref}. Its current line is: "${b.text}"`, true, 'Bubble ideas'));
     const opts = list(d?.options).filter(o => o.text);
     if (!opts.length) throw new Error('No suggestions came back. Try again.');
     idOpen('Ideas for this bubble', `<p class="hint" style="margin:0">Now: <b>${esc(b.text)}</b>. Click a line to use it.</p>` +
@@ -2865,7 +2901,7 @@ async function pageIdeas(){
   const sc = pageScript(pg);
   idRetry = pageIdeas; idOpen('Rewrite ideas for this page', idBusy('Reading the whole page and writing three versions'));
   try {
-    const d = parseJSON(await askText(PAGE_IDEAS_SYS, sc.text));
+    const d = parseJSON(await askText(PAGE_IDEAS_SYS, sc.text, true, 'Rewrite ideas'));
     const vers = list(d?.versions).filter(v => list(v.bubbles).length);
     if (!vers.length) throw new Error('No versions came back. Try again.');
     const refs = [...sc.bRef.keys()];

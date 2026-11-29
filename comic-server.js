@@ -43,6 +43,24 @@ module.exports = function mountComicStudio(app, { express, dataDir }) {
     return null;
   };
   const geminiKey = () => env('GEMINI_API_KEY') || env('GOOGLE_API_KEY');
+  // ---------- usage: every AI answer reports exactly how many tokens it used; we keep a log and work out the cost ----------
+  const USAGE_FILE = () => path.join(ROOT, 'usage.jsonl');
+  const price = (k, d) => { const v = parseFloat(env(k)); return isFinite(v) ? v : d; };   // US$ per million tokens
+  const RATES = () => ({
+    image: { textIn: price('PRICE_IMAGE_TEXT_IN', 5), imageIn: price('PRICE_IMAGE_IMAGE_IN', 8), out: price('PRICE_IMAGE_OUT', 30), textOut: price('PRICE_IMAGE_TEXT_OUT', 10) },
+    text: { textIn: price('PRICE_TEXT_IN', 0), imageIn: 0, out: price('PRICE_TEXT_OUT', 0), textOut: price('PRICE_TEXT_OUT', 0) } });
+  function logUsage(kind, prov, model, type, u) {
+    try {
+      u = u || {}; let ti = 0, ii = 0, to = 0, io = 0;
+      if (prov === 'openai') {
+        const d = u.input_tokens_details || {}, od = u.output_tokens_details || {};
+        ii = d.image_tokens || 0; ti = d.text_tokens != null ? d.text_tokens : Math.max(0, (u.input_tokens || 0) - ii);
+        if (type === 'image') { io = od.image_tokens != null ? od.image_tokens : (u.output_tokens || 0); to = od.text_tokens || 0; } else to = u.output_tokens || 0;
+      } else { ti = u.promptTokenCount || 0; if (type === 'image') io = u.candidatesTokenCount || 0; else to = u.candidatesTokenCount || 0; }
+      const r = RATES()[type], cost = prov === 'openai' ? (ti * r.textIn + ii * r.imageIn + io * r.out + to * r.textOut) / 1e6 : 0;
+      fs.appendFileSync(USAGE_FILE(), JSON.stringify({ t: Date.now(), kind: String(kind).slice(0, 40), p: prov, m: model, type, ti, ii, to, io, cost: Math.round(cost * 1e6) / 1e6, known: prov === 'openai' && (type === 'image' || r.textIn > 0) }) + '\n');
+    } catch (e) { console.error('Comic: could not log usage', e.message); }
+  }
   const imageModel = () => env('COMIC_IMAGE_MODEL') || (provider() === 'gemini' ? 'gemini-3.1-flash-image' : 'gpt-image-2');
   const textModel = () => env('COMIC_TEXT_MODEL') || (provider() === 'gemini' ? 'gemini-flash-latest' : 'gpt-6-luna');
 
@@ -306,6 +324,35 @@ module.exports = function mountComicStudio(app, { express, dataDir }) {
     try { fs.rmSync(docFile(store, id), { force: true }); logChange(store, id, 0, true, req.query.by); res.json({ ok: true }); }
     catch (e) { res.status(500).json({ error: e.message }); }
   });
+  // usage report for the AI window: today, this month, all time, by kind (tz = the browser's minutes from UTC)
+  app.get('/api/comic/usage', needLogin, async (req, res) => {
+    const tz = Number(req.query.tz) || 0, local = (t) => new Date(t - tz * 60000);
+    const now = local(Date.now()), day = now.toISOString().slice(0, 10), month = day.slice(0, 7);
+    const sum = () => ({ pictures: 0, writing: 0, cost: 0, tokensIn: 0, tokensOut: 0, unknown: 0 });
+    const out = { today: sum(), month: sum(), all: sum(), byKind: {}, recent: [], since: null };
+    let lines = [];
+    try { lines = fs.readFileSync(USAGE_FILE(), 'utf8').split('\n').filter(Boolean); } catch (e) {}
+    for (const ln of lines) {
+      let e; try { e = JSON.parse(ln); } catch (x) { continue; }
+      if (!out.since) out.since = e.t;
+      const d = local(e.t).toISOString().slice(0, 10), add = (s) => { if (e.type === 'image') s.pictures++; else s.writing++; s.cost += e.cost || 0; s.tokensIn += (e.ti || 0) + (e.ii || 0); s.tokensOut += (e.to || 0) + (e.io || 0); if (!e.known) s.unknown++; };
+      add(out.all); if (d.slice(0, 7) === month) { add(out.month); const k = out.byKind[e.kind] = out.byKind[e.kind] || sum(); add(k); } if (d === day) add(out.today);
+    }
+    out.recent = lines.slice(-25).reverse().map((ln) => { try { const e = JSON.parse(ln); return { t: e.t, kind: e.kind, type: e.type, cost: e.cost, known: e.known, tokensIn: (e.ti || 0) + (e.ii || 0), tokensOut: (e.to || 0) + (e.io || 0) }; } catch (x) { return null; } }).filter(Boolean);
+    // OpenAI's own bill, if an admin key is set (Railway variable OPENAI_ADMIN_KEY)
+    if (env('OPENAI_ADMIN_KEY')) {
+      try {
+        const start = Math.floor(new Date(month + '-01T00:00:00Z').getTime() / 1000) + tz * 60;
+        const r = await fetch(`https://api.openai.com/v1/organization/costs?start_time=${start}&bucket_width=1d&limit=31`, { headers: { Authorization: 'Bearer ' + env('OPENAI_ADMIN_KEY') } });
+        const j = await readJson(r);
+        if (r.ok) { let m = 0, t = 0; const todayStart = Math.floor((Date.parse(day + 'T00:00:00Z') / 1000)) + tz * 60;
+          for (const b of j.data || []) for (const x of b.results || []) { const v = Number(x.amount && x.amount.value) || 0; m += v; if (b.start_time >= todayStart) t += v; }
+          out.billed = { month: m, today: t }; }
+        else out.billedError = (j.error && j.error.message) || ('OpenAI said ' + r.status);
+      } catch (e) { out.billedError = e.message; }
+    }
+    res.json(out);
+  });
   // "what changed since I last looked?" - asked every few seconds by each open browser
   app.get('/api/comic/changes', needLogin, (req, res) => {
     const since = Number(req.query.since) || 0, now = Date.now();
@@ -353,13 +400,15 @@ module.exports = function mountComicStudio(app, { express, dataDir }) {
             fd.append('model', imageModel());
             fd.append('prompt', text + '\n\nThe attached images, in order: ' + refs.map((x, i) => `image ${i + 1} = ${x.label}`).join('; '));
             fd.append('size', size); fd.append('n', '1');
+            if (quality) fd.append('quality', quality);
             if (clear) { fd.append('background', 'transparent'); fd.append('output_format', 'png'); }
             return fetch('https://api.openai.com/v1/images/edits', { method: 'POST', headers: { Authorization: 'Bearer ' + env('OPENAI_API_KEY') }, body: fd });
           }
           return fetch('https://api.openai.com/v1/images/generations', { method: 'POST', headers: { Authorization: 'Bearer ' + env('OPENAI_API_KEY'), 'Content-Type': 'application/json' },
-            body: JSON.stringify(Object.assign({ model: imageModel(), prompt: text, size, n: 1 }, clear ? { background: 'transparent', output_format: 'png' } : {})) });
+            body: JSON.stringify(Object.assign({ model: imageModel(), prompt: text, size, n: 1 }, quality ? { quality } : {}, clear ? { background: 'transparent', output_format: 'png' } : {})) });
         };
         const clear = !!req.body.transparent;
+        const quality = ['low', 'medium', 'high', 'auto'].includes(req.body.quality) ? req.body.quality : '';
         r = await send(clear);
         let j = await readJson(r);
         if (clear && !r.ok && /background|transparen|output_format/i.test(JSON.stringify(j))) { r = await send(false); j = await readJson(r); }
@@ -367,6 +416,7 @@ module.exports = function mountComicStudio(app, { express, dataDir }) {
         const d = j.data && j.data[0];
         if (!d || !d.b64_json) return res.status(502).json({ error: 'No image came back. Try rewording.' });
         buf = Buffer.from(d.b64_json, 'base64');
+        logUsage(req.body.kind || 'Picture', 'openai', imageModel(), 'image', j.usage);
       } else {
         const parts = [{ text }];
         refs.forEach((x, i) => { parts.push({ text: x.label }); parts.push({ inline_data: { mime_type: x.mime, data: x.buf.toString('base64') } });
@@ -381,6 +431,7 @@ module.exports = function mountComicStudio(app, { express, dataDir }) {
         if (!out) { const why = (j.candidates && j.candidates[0] && j.candidates[0].finishReason) || (j.promptFeedback && j.promptFeedback.blockReason);
           return res.status(502).json({ error: 'No image came back' + (why ? ' (' + why + ')' : '') + '. Try rewording.' }); }
         const d = out.inlineData || out.inline_data;
+        logUsage(req.body.kind || 'Picture', 'gemini', imageModel(), 'image', j.usageMetadata);
         buf = Buffer.from(d.data, 'base64'); ext = /jpe?g/.test(d.mimeType || d.mime_type || '') ? 'jpg' : 'png';
       }
       res.json({ url: saveImageBuffer(buf, ext) });
@@ -395,8 +446,10 @@ module.exports = function mountComicStudio(app, { express, dataDir }) {
       if (p === 'openai') {
         const r = await fetch('https://api.openai.com/v1/responses', { method: 'POST', headers: { Authorization: 'Bearer ' + env('OPENAI_API_KEY'), 'Content-Type': 'application/json' },
           body: JSON.stringify({ model: textModel(), instructions: String(system || ''), input: json ? String(user || '') + '\n\nReply with a JSON object only.' : String(user || ''), ...(json ? { text: { format: { type: 'json_object' } } } : {}) }) });
+        const j = await readJson(r);
         if (!r.ok) return res.status(502).json({ error: (j.error && j.error.message) || 'OpenAI returned error ' + r.status });
         text = j.output_text || (j.output || []).flatMap((o) => o.content || []).filter((c) => c.type === 'output_text').map((c) => c.text).join('');
+        logUsage(req.body.kind || 'Writing help', 'openai', textModel(), 'text', j.usage);
       } else {
         const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(textModel())}:generateContent`, {
           method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': geminiKey() },
@@ -404,6 +457,7 @@ module.exports = function mountComicStudio(app, { express, dataDir }) {
         const j = await readJson(r);
         if (!r.ok) return res.status(502).json({ error: (j.error && j.error.message) || 'Google returned error ' + r.status });
         text = ((j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || []).map((x) => x.text || '').join('');
+        logUsage(req.body.kind || 'Writing help', 'gemini', textModel(), 'text', j.usageMetadata);
       }
       res.json({ text });
     } catch (e) { console.error('Comic text error:', e.message); res.status(500).json({ error: e.message }); }
