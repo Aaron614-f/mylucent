@@ -344,19 +344,25 @@ module.exports = function mountComicStudio(app, { express, dataDir }) {
       if (p === 'openai') {
         const size = ratio > 1.05 ? '1536x1024' : ratio < 0.95 ? '1024x1536' : '1024x1024';
         let r;
-        if (refs.length) {
-          const fd = new FormData();
-          refs.forEach((x, i) => fd.append('image[]', new Blob([x.buf], { type: x.mime }), `ref${i + 1}.${x.mime.split('/')[1]}`));
-          if (mask) fd.append('mask', new Blob([mask.buf], { type: 'image/png' }), 'mask.png');
-          fd.append('model', imageModel());
-          fd.append('prompt', text + '\n\nThe attached images, in order: ' + refs.map((x, i) => `image ${i + 1} = ${x.label}`).join('; '));
-          fd.append('size', size); fd.append('n', '1');
-          r = await fetch('https://api.openai.com/v1/images/edits', { method: 'POST', headers: { Authorization: 'Bearer ' + env('OPENAI_API_KEY') }, body: fd });
-        } else {
-          r = await fetch('https://api.openai.com/v1/images/generations', { method: 'POST', headers: { Authorization: 'Bearer ' + env('OPENAI_API_KEY'), 'Content-Type': 'application/json' },
-            body: JSON.stringify({ model: imageModel(), prompt: text, size, n: 1 }) });
-        }
-        const j = await readJson(r);
+        // cut-outs (cast pictures for the cover) ask for a see-through background; if the model can't, the page removes the plain background itself
+        const send = (clear) => {
+          if (refs.length) {
+            const fd = new FormData();
+            refs.forEach((x, i) => fd.append('image[]', new Blob([x.buf], { type: x.mime }), `ref${i + 1}.${x.mime.split('/')[1]}`));
+            if (mask) fd.append('mask', new Blob([mask.buf], { type: 'image/png' }), 'mask.png');
+            fd.append('model', imageModel());
+            fd.append('prompt', text + '\n\nThe attached images, in order: ' + refs.map((x, i) => `image ${i + 1} = ${x.label}`).join('; '));
+            fd.append('size', size); fd.append('n', '1');
+            if (clear) { fd.append('background', 'transparent'); fd.append('output_format', 'png'); }
+            return fetch('https://api.openai.com/v1/images/edits', { method: 'POST', headers: { Authorization: 'Bearer ' + env('OPENAI_API_KEY') }, body: fd });
+          }
+          return fetch('https://api.openai.com/v1/images/generations', { method: 'POST', headers: { Authorization: 'Bearer ' + env('OPENAI_API_KEY'), 'Content-Type': 'application/json' },
+            body: JSON.stringify(Object.assign({ model: imageModel(), prompt: text, size, n: 1 }, clear ? { background: 'transparent', output_format: 'png' } : {})) });
+        };
+        const clear = !!req.body.transparent;
+        r = await send(clear);
+        let j = await readJson(r);
+        if (clear && !r.ok && /background|transparen|output_format/i.test(JSON.stringify(j))) { r = await send(false); j = await readJson(r); }
         if (!r.ok) return res.status(502).json({ error: (j.error && j.error.message) || 'OpenAI returned error ' + r.status });
         const d = j.data && j.data[0];
         if (!d || !d.b64_json) return res.status(502).json({ error: 'No image came back. Try rewording.' });
@@ -389,7 +395,6 @@ module.exports = function mountComicStudio(app, { express, dataDir }) {
       if (p === 'openai') {
         const r = await fetch('https://api.openai.com/v1/responses', { method: 'POST', headers: { Authorization: 'Bearer ' + env('OPENAI_API_KEY'), 'Content-Type': 'application/json' },
           body: JSON.stringify({ model: textModel(), instructions: String(system || ''), input: json ? String(user || '') + '\n\nReply with a JSON object only.' : String(user || ''), ...(json ? { text: { format: { type: 'json_object' } } } : {}) }) });
-        const j = await readJson(r);
         if (!r.ok) return res.status(502).json({ error: (j.error && j.error.message) || 'OpenAI returned error ' + r.status });
         text = j.output_text || (j.output || []).flatMap((o) => o.content || []).filter((c) => c.type === 'output_text').map((c) => c.text).join('');
       } else {

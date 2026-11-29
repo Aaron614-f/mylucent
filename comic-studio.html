@@ -225,6 +225,16 @@ body>.toast{position:fixed;left:16px;right:16px;bottom:16px;margin:0;border-radi
 .edstage{position:relative;width:100%;max-width:640px;margin:0 auto;border:4px solid #141414;box-shadow:8px 8px 0 var(--line);background:#fff;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
 .edpage{position:absolute;left:0;top:0;width:540px;height:720px;transform-origin:0 0}
 .edpage svg{position:absolute;left:0;top:0;display:block}
+#edLayers{position:absolute;left:0;top:0;width:540px;height:720px;pointer-events:none}
+.lay{position:absolute;pointer-events:auto;cursor:move;user-select:none;-webkit-user-drag:none;box-shadow:none!important;border:0!important;border-radius:0!important;filter:drop-shadow(0 6px 5px rgba(0,0,0,.28))}
+.lay.sel{outline:2px dashed #2e6fe8;outline-offset:2px}
+.castcuts{display:grid;gap:8px;max-height:max(220px,calc(100vh - 560px));overflow-y:auto;padding:2px 6px 6px 2px}
+.cutrow{display:grid;grid-template-columns:64px minmax(0,1fr);gap:8px;align-items:center;border:2px solid var(--line);border-radius:6px;padding:6px;background:var(--panel)}
+.cutpic{position:relative;width:64px;height:84px;min-height:0;padding:0;overflow:hidden;background:#fff;box-shadow:2px 2px 0 var(--line);cursor:grab}
+.cutpic img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
+.cutpic span{font:700 11px 'Nunito Sans',sans-serif;color:#6b6470;padding:4px;line-height:1.2}
+.cutpic[disabled]{cursor:default;opacity:.8}
+.cutinfo{display:grid;gap:4px}.cutinfo b{font-size:15px}.cutinfo input{min-height:34px;padding:4px 8px;font-size:14px}.cutinfo .small{min-height:34px}
 .edpage .lbl2{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:4px;pointer-events:none;text-align:center;color:#141414}
 .edpage .lbl2 b{background:var(--yel);border:2px solid #141414;border-radius:4px;padding:0 8px;font:400 20px Bangers,Impact,sans-serif;letter-spacing:.04em}
 .edpage .lbl2 small{font:700 13px "Nunito Sans",sans-serif;color:#4d4752;max-width:180px}
@@ -298,6 +308,7 @@ body>.toast{position:fixed;left:16px;right:16px;bottom:16px;margin:0;border-radi
         <div class="maintools" role="toolbar" aria-label="Main tools">
         <button type="button" class="tool" data-tool="panels"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 17l-5-5-9 8"/></svg>Panels</button>
         <button type="button" class="tool" data-tool="slice"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.1 8.1L20 20M8.1 15.9L20 4"/></svg>Slice</button>
+        <button type="button" class="tool" data-tool="cast"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="7" r="3"/><circle cx="16" cy="8" r="2.5"/><path d="M2 21v-2a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v2"/><path d="M15 14h1.5a4.5 4.5 0 0 1 4.5 4.5V21"/></svg>Cast</button>
         <button type="button" class="tool" data-tool="bubbles"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v10H10l-5 4v-4H4z"/></svg>Bubbles</button>
         </div>
         <button type="button" class="tool" id="openGallery"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="8" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/></svg>All pictures</button>
@@ -312,6 +323,7 @@ body>.toast{position:fixed;left:16px;right:16px;bottom:16px;margin:0;border-radi
           </div></div>
         <div class="menu"><button type="button" class="tool small" id="pageMenu" aria-haspopup="true" aria-expanded="false">Page ▾</button>
           <div class="pop" id="pagePop" hidden>
+            <button type="button" id="addCover" class="small">★ Add a cover page</button>
             <a class="btn small" id="dlPage">⬇ Download this page</a>
             <button type="button" id="printBook" class="small">🖨 Print / PDF whole book</button>
             <button type="button" id="delPage" class="small">Delete this page</button>
@@ -321,7 +333,7 @@ body>.toast{position:fixed;left:16px;right:16px;bottom:16px;margin:0;border-radi
         <div class="edstage" id="edStage">
           <div class="edpage" id="edPage">
             <svg id="edSvg" width="540" height="720" viewBox="0 0 540 720" aria-hidden="true"><defs><pattern id="edDots" width="10" height="10" patternUnits="userSpaceOnUse"><circle cx="5" cy="5" r="1.6" fill="rgba(20,20,20,.13)"/></pattern></defs><g id="gPanels"></g><g id="gCut"></g></svg>
-            <div id="edLabels"></div><svg width="540" height="720" viewBox="0 0 540 720" aria-hidden="true" style="pointer-events:none"><g id="gBubbles"></g></svg><div id="edText"></div><div id="edHandles"></div>
+            <div id="edLayers"></div><div id="edLabels"></div><svg width="540" height="720" viewBox="0 0 540 720" aria-hidden="true" style="pointer-events:none"><g id="gBubbles"></g></svg><div id="edText"></div><div id="edHandles"></div>
           </div>
         </div>
         <aside class="edside" id="edSide"></aside>
@@ -889,9 +901,9 @@ function tdb(){
 async function tget(k){ const db = await tdb(); if (!db) return null; return new Promise(res => { try { const q = db.transaction('img').objectStore('img').get(k); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); } catch { res(null); } }); }
 async function tput(k, v){ const db = await tdb(); if (!db) return; try { db.transaction('img', 'readwrite').objectStore('img').put(v, k); } catch {} }
 const smallKey = (src, size) => size + '|' + (src.startsWith('data:') ? 'd' + src.length + src.slice(-64) : src);
-function small(src, size = 300){
+function small(src, size = 300, png = false){
   if (!src) return Promise.resolve('');
-  const k = smallKey(src, size); if (smallMem.has(k)) return smallMem.get(k);
+  const k = smallKey(src, size) + (png ? '|png' : ''); if (smallMem.has(k)) return smallMem.get(k);
   const job = (async () => {
     const keep = !src.startsWith('data:'), had = keep && await tget(k);
     if (had) return URL.createObjectURL(had);
@@ -899,8 +911,8 @@ function small(src, size = 300){
       const blob = await (await fetch(src)).blob();
       const bm = await createImageBitmap(blob);
       const r = Math.min(1, size / Math.max(bm.width, bm.height)), w = Math.max(1, Math.round(bm.width * r)), h = Math.max(1, Math.round(bm.height * r));
-      const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(bm, 0, 0, w, h); bm.close && bm.close();
-      const out = await new Promise(res => c.toBlob(res, 'image/jpeg', .82));
+      const c = document.createElement('canvas'); c.width = w; c.height = h; const cx = c.getContext('2d'); if (!png){ cx.fillStyle = '#fff'; cx.fillRect(0, 0, w, h); } cx.drawImage(bm, 0, 0, w, h); bm.close && bm.close();
+      const out = await new Promise(res => c.toBlob(res, png ? 'image/png' : 'image/jpeg', .82));
       if (keep && out) tput(k, out);
       return out ? URL.createObjectURL(out) : src;
     } catch { return src; }
@@ -925,7 +937,7 @@ const toBlob = async d => (await fetch(d)).blob();
 async function generateImage(text, refs, aspect, extra = {}){
   if (!srv.ready) throw new Error(AI_MISSING);
   const sent = await Promise.all(refs.map(async r => ({label: r.label, data: await asUrl(r.data)})));
-  const more = {}; for (const k of ['base', 'mask', 'hint', 'baseLabel']) if (extra[k]) more[k] = extra[k];
+  const more = {}; for (const k of ['base', 'mask', 'hint', 'baseLabel', 'transparent']) if (extra[k]) more[k] = extra[k];
   const j = await api('POST', '/api/comic/ai/image', {text, refs: sent, aspect, ...more});
   return j.url;
 }
@@ -1708,9 +1720,9 @@ function bubbleIcon(type){
   return `<svg viewBox="${x0.toFixed(1)} ${y0.toFixed(1)} ${w.toFixed(1)} ${h.toFixed(1)}" aria-hidden="true">${ops.map(opSVG).join('')}${words}</svg>`;
 }
 /* ---------- page editor ---------- */
-const ed = {tool: 'panels', cut: null, sel: null, editing: null, panelSel: null, past: [], future: [], drag: null, pageId: null};
+const ed = {tool: 'panels', cut: null, sel: null, editing: null, panelSel: null, laySel: null, past: [], future: [], drag: null, pageId: null};
 let tray = []; // pictures you uploaded: [{id, src}]
-function snapPage(pg){ return {panels: pg.panels.map(p => ({...p, img: p.img && {...p.img}})), bubbles: pg.bubbles.map(b => ({...b})), gutter: pg.gutter}; }
+function snapPage(pg){ return {panels: pg.panels.map(p => ({...p, img: p.img && {...p.img}})), bubbles: pg.bubbles.map(b => ({...b})), gutter: pg.gutter, layers: (pg.layers || []).map(l => ({...l}))}; }
 function pushHist(){ ed.past.push(snapPage(page())); if (ed.past.length > 60) ed.past.shift(); ed.future = []; }
 let saveT = null;
 function saveSoon(){ const pg = page(); clearTimeout(saveT); saveT = setTimeout(() => savePage(pg), 400); }
@@ -1721,18 +1733,18 @@ const panelAt = p => page().panels.find(x => G.inside(x.pts, p));
 
 function renderPages(){
   $('#pages').innerHTML = pages.map((p, i) => `<div class="pgwrap"><button type="button" class="pthumb${i === cur ? ' on' : ''}" data-pg="${i}" draggable="true" aria-label="Page ${i+1}"${i === cur ? ' aria-current="page"' : ''}>
-      <span class="mini">${thumbs.get(p.id)?.url ? `<img src="${thumbs.get(p.id).url}" alt="">` : ''}</span><span class="no">${i+1}</span></button>${pages.length > 1 ? `<button type="button" class="pgdel" data-pgdel="${i}" aria-label="Delete page ${i+1}" title="Delete page ${i+1}">×</button>` : ''}</div>`).join('')
+      <span class="mini">${thumbs.get(p.id)?.url ? `<img src="${thumbs.get(p.id).url}" alt="">` : ''}</span><span class="no">${p.kind === 'cover' ? 'Cover' : i+1}</span></button>${pages.length > 1 ? `<button type="button" class="pgdel" data-pgdel="${i}" aria-label="Delete page ${i+1}" title="Delete page ${i+1}">×</button>` : ''}</div>`).join('')
     + `<button type="button" class="addpg" id="addPage" aria-label="Add a page">+<br>Page</button>`;
-  $('#pageTitle').textContent = `Page ${cur+1} of ${pages.length}`;
+  $('#pageTitle').textContent = page().kind === 'cover' ? 'Cover' : `Page ${cur+1} of ${pages.length}`;
   $('#delPage').disabled = pages.length < 2;
-  if (ed.pageId !== page().id){ ed.pageId = page().id; ed.past = []; ed.future = []; ed.sel = ed.editing = ed.panelSel = null; $('#edText').innerHTML = ''; }
+  if (ed.pageId !== page().id){ ed.pageId = page().id; ed.past = []; ed.future = []; ed.sel = ed.editing = ed.panelSel = ed.laySel = null; $('#edText').innerHTML = ''; }
   renderEditor(); autoPlace(page());
   const on = $('#pages .pthumb.on'); if (on) on.scrollIntoView({block: 'nearest', inline: 'nearest'});
   thumbsSoon(0);
 }
 /* small pictures of every page, for the page strip */
 const thumbs = new Map();   // page id -> {key, url}
-const thumbKey = pg => JSON.stringify([pg.gutter, pg.panels.map(pn => [pn.pts, (srcOf(pn) || '').slice(-60), pn.img && [pn.img.cx, pn.img.cy, pn.img.s]]), pg.bubbles.map(b => [b.x, b.y, b.text, b.type, b.bw, b.bh, b.tx, b.ty])]);
+const thumbKey = pg => JSON.stringify([(pg.layers || []).map(l => [String(l.src).slice(-40), l.x, l.y, l.h, l.flip]), pg.gutter, pg.panels.map(pn => [pn.pts, (srcOf(pn) || '').slice(-60), pn.img && [pn.img.cx, pn.img.cy, pn.img.s]]), pg.bubbles.map(b => [b.x, b.y, b.text, b.type, b.bw, b.bh, b.tx, b.ty])]);
 let thumbT = null, thumbBusy = false;
 function thumbsSoon(ms = 1500){ clearTimeout(thumbT); thumbT = setTimeout(makeThumbs, ms); }
 const idle = () => new Promise(r => (window.requestIdleCallback || (f => setTimeout(f, 30)))(() => r(), {timeout: 800}));
@@ -1790,7 +1802,7 @@ $('#pages').addEventListener('drop', async e => {
   if (!b) return; const to = +b.dataset.pg; if (to === from) return;
   const curPg = page(), [moved] = pages.splice(from, 1); pages.splice(to, 0, moved); cur = pages.indexOf(curPg); await reorder(); renderPages();
 });
-function renderEditor(){ edScale(); renderPanels(); renderCut(); renderBubbles(); renderSide(); renderTools(); thumbsSoon(); }
+function renderEditor(){ edScale(); renderPanels(); renderLayers(); renderCut(); renderBubbles(); renderSide(); renderTools(); thumbsSoon(); }
 const renderPaper = () => renderEditor(); // older code calls this name
 
 function renderTools(){
@@ -1800,6 +1812,7 @@ function renderTools(){
   $('#edHint').textContent = {
     panels: 'Click a panel to select it · double-click to open it and draw · once selected, drag its picture to move it and scroll to zoom · click a bubble to work on bubbles.',
     slice: 'Press and drag across the page to cut. Hold Shift for a straight line. Only panels your line touches get cut.',
+    cast: 'Drag a person from the right onto the page · drag to move · once selected, scroll over them to make them bigger or smaller · Delete removes them.',
     bubbles: 'Drag a bubble from the right onto the page. Drag to move · double-click to type · blue corners stretch · red dot aims the tail · Delete removes it.'
   }[ed.tool];
 }
@@ -1819,6 +1832,7 @@ function renderPanels(){
     const n = order.indexOf(p) + 1;
     if (!busyPanels.has(p.id) && remoteBusy.has(p.id)) labels += `<div class="busy2" style="left:${c[0].toFixed(0)}px;top:${c[1].toFixed(0)}px">SOMEONE ELSE IS DRAWING THIS…</div>`;
     else if (busyPanels.has(p.id)) labels += `<div class="busy2" style="left:${c[0].toFixed(0)}px;top:${c[1].toFixed(0)}px">DRAWING…${progHTML('panel', busyPanels.get(p.id), false)}</div>`;
+    else if (!src && pg.kind === 'cover') labels += `<div class="lbl2" style="left:${c[0].toFixed(0)}px;top:70px"><b>Cover background</b><small>Double-click to draw a background (no people), or drag a picture here</small></div>`;
     else if (!src) labels += `<div class="lbl2" style="left:${c[0].toFixed(0)}px;top:${c[1].toFixed(0)}px"><b>Panel ${n}</b><small>${p.prompt ? esc(p.prompt.slice(0,50)) + (p.prompt.length > 50 ? '…' : '') : (p.takes.length ? 'Picture ready: click to put it in' : 'Double-click to draw')}</small></div>`;
   });
   $('#gPanels').innerHTML = svg; $('#edLabels').innerHTML = labels; tickProg();
@@ -1872,6 +1886,8 @@ function renderSide(){
       <label for="edGutter" style="margin:0">Gap between panels: ${pg.gutter}px</label><input type="range" id="edGutter" min="4" max="30" value="${pg.gutter}" style="accent-color:#e8352e;padding:0">
       <h3 style="margin-top:6px">Start from a layout</h3><p class="hint" style="margin:0">Replaces this page's panels (pictures and bubbles stay in your tray).</p>
       <div class="laybtns">${Object.entries(LAYOUTS).map(([k,l]) => `<button type="button" class="lay" data-lay="${k}" title="${l.name}" aria-label="${l.name}">${l.rows.map(([n]) => `<span class="r">${'<i></i>'.repeat(n)}</span>`).join('')}</button>`).join('')}</div>`;
+  } else if (ed.tool === 'cast'){
+    h = castSide(pg);
   } else if (ed.tool === 'bubbles'){
     h = `<h3>Speech bubbles</h3><p class="hint" style="margin:0">Drag one onto the page, or click to add it in the middle.</p>
       <div class="tiles">${BUB_TYPES.map(([v,n]) => `<button type="button" draggable="true" data-btype="${v}" title="${esc(n)}" aria-label="${esc(n)}">${iconCache[v] || (iconCache[v] = bubbleIcon(v))}</button>`).join('')}</div>
@@ -1896,6 +1912,97 @@ function renderSide(){
   if (h !== lastSide){ lastSide = h; $('#edSide').innerHTML = h; }
 }
 
+/* ---------- Cast cut-outs and the cover: each person drawn alone, then arranged on the page ---------- */
+const cutBusy = new Set();
+const layStyle = l => { const w = l.h * (l.r || .5); return `left:${(l.x - w/2).toFixed(1)}px;top:${(l.y - l.h).toFixed(1)}px;width:${w.toFixed(1)}px;height:${l.h.toFixed(1)}px;${l.flip ? 'transform:scaleX(-1);' : ''}`; };
+function renderLayers(){
+  const pg = page();
+  $('#edLayers').innerHTML = (pg.layers || []).map(l => `<img class="lay${ed.laySel === l.id ? ' sel' : ''}" data-l="${esc(l.id)}" src="${l.src}" alt="" draggable="false" style="${layStyle(l)}">`).join('');
+}
+function updateLayer(l){ const el = document.querySelector(`#edLayers [data-l="${CSS.escape(String(l.id))}"]`); if (el) el.style.cssText = layStyle(l); }
+const layerSel = () => (page().layers || []).find(l => l.id === ed.laySel);
+async function addLayer(cid, x, y){
+  const c = chars.find(z => z.id === cid); if (!c?.cutout) return;
+  const pg = page(); pushHist(); pg.layers = pg.layers || [];
+  const h = Math.round(PH * .55), l = {id: uid(), cid, src: c.cutout.data, r: c.cutout.r || .45, x: x ?? PW/2, y: Math.min(PH - 8, (y ?? PH * .96 - h/2) + h/2), h, flip: false};
+  pg.layers.push(l); ed.tool = 'cast'; ed.laySel = l.id; ed.panelSel = null; saveSoon(); renderEditor();
+}
+// AI pictures sometimes come back on plain white instead of see-through: clear the background from the edges inwards, then trim
+async function cleanCutout(src){
+  const im = await loadImg(src), W = im.naturalWidth, H = im.naturalHeight;
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d', {willReadFrequently: true}); x.drawImage(im, 0, 0);
+  const d = x.getImageData(0, 0, W, H), a = d.data;
+  if ([0, W - 1, (H - 1) * W, H * W - 1].every(i => a[i * 4 + 3] > 250)){
+    let r = 0, g = 0, b = 0, n = 0;
+    for (let i = 0; i < W; i += 4) for (const y of [0, H - 1]){ const k = (y * W + i) * 4; r += a[k]; g += a[k+1]; b += a[k+2]; n++; }
+    r /= n; g /= n; b /= n;
+    const near = (k, t) => { const dr = a[k]-r, dg = a[k+1]-g, db = a[k+2]-b; return dr*dr + dg*dg + db*db < t*t; };
+    const seen = new Uint8Array(W * H), q = new Int32Array(W * H); let qh = 0, qt = 0;
+    const push = i => { if (!seen[i] && near(i * 4, 60)){ seen[i] = 1; q[qt++] = i; } };
+    for (let i = 0; i < W; i++){ push(i); push((H - 1) * W + i); } for (let y = 0; y < H; y++){ push(y * W); push(y * W + W - 1); }
+    while (qh < qt){ const i = q[qh++]; a[i * 4 + 3] = 0; const xx = i % W, y = (i / W) | 0; if (xx > 0) push(i - 1); if (xx < W - 1) push(i + 1); if (y > 0) push(i - W); if (y < H - 1) push(i + W); }
+    for (let i = 0; i < W * H; i++){ if (seen[i]) continue; const xx = i % W, y = (i / W) | 0;
+      if (((xx > 0 && seen[i-1]) || (xx < W-1 && seen[i+1]) || (y > 0 && seen[i-W]) || (y < H-1 && seen[i+W])) && near(i * 4, 110)) a[i * 4 + 3] = 110; }
+    x.putImageData(d, 0, 0);
+  }
+  let x0 = W, y0 = H, x1 = -1, y1 = -1;
+  for (let y = 0; y < H; y++) for (let xx = 0; xx < W; xx++) if (a[(y * W + xx) * 4 + 3] > 24){ if (xx < x0) x0 = xx; if (xx > x1) x1 = xx; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 < 0) throw new Error('The cut-out came back empty. Try drawing it again.');
+  const pad = 6; x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad); x1 = Math.min(W - 1, x1 + pad); y1 = Math.min(H - 1, y1 + pad);
+  const o = document.createElement('canvas'); o.width = x1 - x0 + 1; o.height = y1 - y0 + 1;
+  o.getContext('2d').drawImage(c, x0, y0, o.width, o.height, 0, 0, o.width, o.height);
+  return {data: o.toDataURL('image/png'), r: o.width / o.height};
+}
+async function drawCutout(c){
+  if (!c?.sheet || cutBusy.has(c.id)) return;
+  cutBusy.add(c.id); renderSide();
+  try {
+    const pose = (c.pose || '').trim();
+    let text = `Draw ${c.name} as ONE full-body comic book character cut-out, in this style: ${styleText()}.
+Draw ${c.name} exactly as on the attached APPROVED model sheet: same face, hair, body build, skin tone and outfit.
+Pose: ${pose || 'standing naturally, relaxed and friendly, body turned slightly toward the viewer, looking at the viewer'}.
+Show the whole body from the top of the head down to the feet, nothing cut off, centred, with a little space all around.
+NO background at all: a plain, flat, pure white (or see-through) background. No floor, no ground, no shadow on the ground, no scenery, no other people, no text.`;
+    text += charRules(c) + HAIR_RULE + neverText();
+    const url = await generateImage(text, [{label: `APPROVED model sheet for ${c.name}`, data: c.sheet.data}], '2:3', {transparent: true});
+    const out = await cleanCutout(url);
+    c.cutout = {data: out.data, r: out.r}; await put('chars', c);
+    for (const pg of pages){ let ch = false; for (const l of pg.layers || []) if (l.cid === c.id){ l.src = c.cutout.data; l.r = c.cutout.r; ch = true; } if (ch) savePage(pg); }
+    toast(`${c.name}'s cut-out is ready. Drag it onto the page.`);
+  } catch (e){ showTopErr(`Cut-out for ${c.name}: ${e.message}`); }
+  finally { cutBusy.delete(c.id); renderSide(); renderLayers(); }
+}
+async function drawAllCutouts(){
+  const todo = chars.filter(c => c.sheet && !c.cutout && !cutBusy.has(c.id));
+  const run = async () => { while (todo.length) await drawCutout(todo.shift()); };
+  await Promise.all([run(), run(), run()]);   // three at a time
+}
+function castSide(pg){
+  let h = '';
+  const sel = layerSel();
+  if (sel){ const c = chars.find(z => z.id === sel.cid);
+    h += `<h3>${esc(c ? c.name : 'Person')}</h3>
+      <label for="laySize" style="margin:0">Size</label><input type="range" id="laySize" min="60" max="760" value="${Math.round(sel.h)}" style="accent-color:#e8352e;padding:0">
+      <div class="row"><button type="button" class="small" id="layFlip">Flip</button><button type="button" class="small" id="layFwd">To front</button><button type="button" class="small" id="layBack">To back</button></div>
+      <button type="button" class="small" id="layDel">Remove from page</button>`; }
+  const ok = chars.filter(c => c.sheet), no = chars.filter(c => !c.sheet);
+  h += `<h3 style="margin-top:6px">Your cast</h3><p class="hint" style="margin:0">Each person is drawn on their own as a cut-out, so faces stay right. Drag one onto the page, or click it to add it.${pg.kind === 'cover' ? '' : ' (Works on any page; best on a cover page: Page ▾ → Add a cover page.)'}</p>`;
+  h += `<div class="castcuts">${ok.map(c => `<div class="cutrow">
+      <button type="button" class="cutpic" data-cut="${esc(c.id)}" draggable="${c.cutout ? 'true' : 'false'}"${c.cutout ? '' : ' disabled'} aria-label="Add ${esc(c.name)} to the page">${c.cutout ? `<img src="${c.cutout.data}" alt="" loading="lazy" draggable="false">` : '<span>No cut-out yet</span>'}</button>
+      <div class="cutinfo"><b>${esc(c.name)}</b><input data-pose="${esc(c.id)}" value="${esc(c.pose || '')}" placeholder="Pose (optional), e.g. arms crossed" aria-label="Pose for ${esc(c.name)}">
+        <button type="button" class="small" data-cutdraw="${esc(c.id)}"${cutBusy.has(c.id) ? ' disabled' : ''}>${cutBusy.has(c.id) ? 'Drawing…' : c.cutout ? 'Redraw cut-out' : 'Draw cut-out'}</button></div></div>`).join('') || '<p class="hint" style="margin:0">Approve a character\'s look first (Cast at the top).</p>'}</div>`;
+  const missing = ok.filter(c => !c.cutout && !cutBusy.has(c.id)).length;
+  if (missing > 1) h += `<button type="button" class="small" id="cutAll">Draw all missing cut-outs (${missing})</button>`;
+  if (no.length) h += `<p class="hint" style="margin:0">Not ready yet (look not approved): ${no.map(c => esc(c.name)).join(', ')}</p>`;
+  return h;
+}
+async function addCover(){
+  const p = newPage(); p.kind = 'cover'; p.gutter = 0.1; p.panels = [newPanel([[0,0],[PW,0],[PW,PH],[0,PH]])]; p.layers = [];
+  pages.unshift(p); cur = 0; ls.set('cs.cur', 0); await reorder(); ed.tool = 'cast'; renderPages();
+  toast('Cover page added. Double-click it to draw a background (no people), then drag your cast on.');
+}
+$('#addCover').onclick = () => { $('#pagePop').hidden = true; addCover(); };
+
 /* tools & history */
 $('#writeMenu').onclick = e => { e.stopPropagation(); const p = $('#writePop'); p.hidden = !p.hidden; $('#writeMenu').setAttribute('aria-expanded', !p.hidden); };
 document.addEventListener('click', e => { if (!e.target.closest('#writePop') && !e.target.closest('#writeMenu')) $('#writePop').hidden = true; });
@@ -1905,12 +2012,14 @@ document.addEventListener('click', e => { if (!e.target.closest('#pagePop') && !
 $('#edTools').onclick = e => {
   const t = e.target.closest('[data-tool]'); if (t){ ed.tool = t.dataset.tool; ed.sel = ed.editing = null; if (ed.tool !== 'panels') ed.panelSel = null; renderEditor(); }
 };
-function restore(snap){ const pg = page(); pg.panels = snap.panels; pg.bubbles = snap.bubbles; pg.gutter = snap.gutter; ed.sel = ed.editing = ed.panelSel = null; $('#edText').innerHTML = ''; saveSoon(); renderEditor(); }
+function restore(snap){ const pg = page(); pg.panels = snap.panels; pg.bubbles = snap.bubbles; pg.gutter = snap.gutter; pg.layers = snap.layers || []; ed.laySel = null; ed.sel = ed.editing = ed.panelSel = null; $('#edText').innerHTML = ''; saveSoon(); renderEditor(); }
 $('#edUndo').onclick = () => { if (!ed.past.length) return; ed.future.push(snapPage(page())); restore(ed.past.pop()); };
 $('#edRedo').onclick = () => { if (!ed.future.length) return; ed.past.push(snapPage(page())); restore(ed.future.pop()); };
 
 /* sidebar */
+$('#edSide').addEventListener('change', e => { const id = e.target.dataset.pose; if (!id) return; const c = chars.find(z => z.id === id); if (c){ c.pose = e.target.value.trim(); put('chars', c); } });
 $('#edSide').addEventListener('input', e => {
+  if (e.target.id === 'laySize'){ const L = layerSel(); if (!L) return; L.h = +e.target.value; updateLayer(L); saveSoon(); return; }
   const pg = page();
   if (e.target.id === 'edGutter'){ pg.gutter = +e.target.value; e.target.previousElementSibling.textContent = `Gap between panels: ${pg.gutter}px`; renderPanels(); saveSoon(); }
   if (e.target.id === 'edZoom'){ const pn = pg.panels.find(p => p.id === ed.panelSel); if (!pn?.img) return; pn.img.s = pn.img.fit * e.target.value / 100; e.target.previousElementSibling.textContent = `Zoom: ${e.target.value}%`; updateImg(pn); saveSoon(); }
@@ -1924,6 +2033,17 @@ $('#edSide').addEventListener('click', async e => {
   if (e.target.id === 'edDraw' && pn){ openPanel(pn.id); return; }
   if (e.target.id === 'edGal'){ openGallery('page'); return; }
   if (e.target.id === 'spOpen'){ ed.pics = true; renderSide(); return; }
+  const cut = e.target.closest('[data-cut]'); if (cut){ addLayer(cut.dataset.cut); return; }
+  const cd = e.target.closest('[data-cutdraw]'); if (cd){ drawCutout(chars.find(c => c.id === cd.dataset.cutdraw)); return; }
+  if (e.target.id === 'cutAll'){ drawAllCutouts(); return; }
+  const L = layerSel();
+  if (L && ['layFlip', 'layFwd', 'layBack', 'layDel'].includes(e.target.id)){
+    pushHist(); const arr = pg.layers, i = arr.indexOf(L);
+    if (e.target.id === 'layFlip') L.flip = !L.flip;
+    if (e.target.id === 'layFwd'){ arr.splice(i, 1); arr.push(L); }
+    if (e.target.id === 'layBack'){ arr.splice(i, 1); arr.unshift(L); }
+    if (e.target.id === 'layDel'){ arr.splice(i, 1); ed.laySel = null; }
+    saveSoon(); renderLayers(); renderSide(); renderTools(); return; }
   if (e.target.id === 'spClose'){ ed.pics = false; renderSide(); return; }
   const sp = e.target.closest('[data-sp]');
   if (sp){ const src = everyPicture()[+sp.dataset.sp]; if (!src) return; const pg = page(), target = pg.panels.find(p => p.id === ed.panelSel) || ordered(pg).find(p => !srcOf(p));
@@ -1963,6 +2083,13 @@ function isDouble(key, e){ const now = Date.now(), dbl = lastDown.key === key &&
 function editBubble(id){ ed.sel = ed.editing = id; renderBubbles(); const ta = document.getElementById('bta-' + id); if (ta){ ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); } }
 stage.addEventListener('pointerdown', e => {
   if (e.button) return;
+  const lay = e.target.closest('.lay');
+  if (lay && !e.target.closest('.bub')){
+    const L = (page().layers || []).find(l => String(l.id) === lay.dataset.l); if (!L) return;
+    e.preventDefault(); if (ed.tool !== 'cast' || ed.laySel !== L.id){ ed.tool = 'cast'; ed.laySel = L.id; ed.panelSel = null; ed.sel = ed.editing = null; renderLayers(); renderSide(); renderTools(); renderPanels(); renderBubbles(); }
+    pushHist(); stage.setPointerCapture(e.pointerId); ed.drag = {kind: 'layer', id: L.id, start: edPt(e), x0: L.x, y0: L.y, moved: false}; return;
+  }
+  if (ed.tool === 'cast' && ed.laySel != null && !e.target.closest('.bub')){ ed.laySel = null; renderLayers(); renderSide(); }
   const p = edPt(e), pg = page(), corner = e.target.closest('[data-corner]'), tip = e.target.closest('[data-tip]'), q = e.target.closest('.qbar'), bub = e.target.closest('.bub');
   if (q) return;
   if (corner || tip){ e.preventDefault(); pushHist(); stage.setPointerCapture(e.pointerId);
@@ -1995,6 +2122,7 @@ stage.addEventListener('pointermove', e => {
   const d = ed.drag; if (!d) return;
   let p = edPt(e); p = [Math.max(0, Math.min(PW, p[0])), Math.max(0, Math.min(PH, p[1]))];
   const pg = page();
+  if (d.kind === 'layer'){ const L = (pg.layers || []).find(l => l.id === d.id); if (!L) return; const dx = p[0] - d.start[0], dy = p[1] - d.start[1]; if (Math.abs(dx) + Math.abs(dy) > 2) d.moved = true; L.x = d.x0 + dx; L.y = d.y0 + dy; updateLayer(L); return; }
   if (d.kind === 'slice'){
     if (e.shiftKey){ if (Math.abs(p[0]-d.a[0]) > Math.abs(p[1]-d.a[1])) p[1] = d.a[1]; else p[0] = d.a[0]; }
     ed.cut = {x1: d.a[0], y1: d.a[1], x2: p[0], y2: p[1]}; renderCut(); renderPanels(); return;
@@ -2025,7 +2153,8 @@ function endDrag(){
     renderEditor(); return;
   }
   if (d.kind === 'move' && !d.moved){ ed.past.pop(); renderBubbles(); return; }
-  if (d.kind === 'pan' && !d.moved){ ed.past.pop(); return; }   // a click just selects; a double-click opens the panel window
+  if (d.kind === 'pan' && !d.moved){ ed.past.pop(); return; }
+  if (d.kind === 'layer' && !d.moved){ ed.past.pop(); return; }   // a click just selects; a double-click opens the panel window
   saveSoon(); renderSide();
 }
 stage.addEventListener('pointerup', endDrag); stage.addEventListener('pointercancel', endDrag);
@@ -2040,9 +2169,13 @@ document.addEventListener('pointerdown', e => {
   let changed = false;
   if (ed.sel != null && !t.closest('.bub, [data-corner], [data-tip], .qbar')){ ed.sel = ed.editing = null; changed = 'b'; }
   if (ed.panelSel != null && !t.closest('#edStage, .pstrip')){ ed.panelSel = null; changed = 'p'; }
+  if (ed.laySel != null && !t.closest('#edStage')){ ed.laySel = null; changed = 'l'; renderLayers(); }
   if (changed){ renderBubbles(); renderPanels(); renderSide(); }
 }, true);   // capture: checked before the page redraws the clicked element   // capture: checked before the page redraws the clicked element
 stage.addEventListener('wheel', e => {
+  if (ed.tool === 'cast'){ const L = layerSel(), over = e.target.closest('.lay');
+    if (L && over && over.dataset.l === String(L.id)){ e.preventDefault(); L.h = Math.max(60, Math.min(900, L.h * (e.deltaY < 0 ? 1.05 : 1/1.05))); updateLayer(L); saveSoon(); const z = $('#laySize'); if (z) z.value = Math.round(L.h); }
+    return; }
   if (ed.tool !== 'panels') return; const pn = panelAt(edPt(e));
   if (!pn?.img || !srcOf(pn) || ed.panelSel !== pn.id) return;   // only the selected panel's picture zooms; anywhere else the page scrolls
   e.preventDefault(); const k = e.deltaY < 0 ? 1.06 : 1/1.06; pn.img.s = Math.max(pn.img.fit*0.5, Math.min(pn.img.fit*4, pn.img.s*k)); updateImg(pn); saveSoon();
@@ -2052,6 +2185,7 @@ stage.addEventListener('dragover', e => e.preventDefault());
 stage.addEventListener('drop', async e => {
   e.preventDefault(); const p = edPt(e), pg = page(); let v = ''; try { v = e.dataTransfer.getData('text/plain'); } catch {}
   if (v.startsWith('cs-bubble:')){ addBubble(v.slice(10), p[0], p[1]); return; }
+  if (v.startsWith('cs-cut:')){ addLayer(v.slice(7), p[0], p[1]); return; }
   const pn = panelAt(p);
   if (v.startsWith('cs-src:')){ if (!pn) return; pushHist(); await putPicture(pg, pn, {upload: v.slice(7)}); ed.tool = 'panels'; ed.panelSel = pn.id; saveSoon(); renderEditor(); return; }
   if (v.startsWith('cs-pic:')){ const t = allPictures()[+v.slice(7)]; if (!t || !pn) return; pushHist(); await putPicture(pg, pn, {upload: t.src}); ed.tool = 'panels'; ed.panelSel = pn.id; saveSoon(); renderEditor(); return; }
@@ -2088,6 +2222,7 @@ document.addEventListener('keydown', e => {
   const k = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey;
   if (mod && k === 'z' && !e.shiftKey){ e.preventDefault(); $('#edUndo').click(); }
   else if (mod && (k === 'y' || (k === 'z' && e.shiftKey))){ e.preventDefault(); $('#edRedo').click(); }
+  else if ((k === 'delete' || k === 'backspace') && ed.laySel != null && ed.tool === 'cast'){ const pg = page(), L = layerSel(); if (!L) return; e.preventDefault(); pushHist(); pg.layers = pg.layers.filter(l => l !== L); ed.laySel = null; saveSoon(); renderLayers(); renderSide(); }
   else if ((k === 'delete' || k === 'backspace') && ed.sel != null && ed.editing == null){ const pg = page(); if (!pg.bubbles.some(b => b.id === ed.sel)) return; e.preventDefault(); pushHist(); pg.bubbles = pg.bubbles.filter(b => b.id !== ed.sel); ed.sel = null; saveSoon(); renderBubbles(); }
   else if (k === 'escape' && ed.sel != null){ ed.sel = ed.editing = null; renderBubbles(); }
 });
@@ -2109,7 +2244,7 @@ function openGallery(forWhat){
   $('#galDlg').showModal();
 }
 $('#openGallery').onclick = () => { ed.tool = 'panels'; ed.pics = true; renderTools(); renderPanels(); renderSide(); $('#edSide').scrollIntoView({block: 'nearest'}); };
-$('#edSide').addEventListener('dragstart', e => { const b = e.target.closest('[data-sp]'); if (!b) return; try { e.dataTransfer.setData('text/plain', 'cs-src:' + everyPicture()[+b.dataset.sp]); e.dataTransfer.effectAllowed = 'copy'; } catch {} });
+$('#edSide').addEventListener('dragstart', e => { const cb = e.target.closest('[data-cut]'); if (cb){ try { e.dataTransfer.setData('text/plain', 'cs-cut:' + cb.dataset.cut); e.dataTransfer.effectAllowed = 'copy'; } catch {} return; } const b = e.target.closest('[data-sp]'); if (!b) return; try { e.dataTransfer.setData('text/plain', 'cs-src:' + everyPicture()[+b.dataset.sp]); e.dataTransfer.effectAllowed = 'copy'; } catch {} });
 $('#edSide').addEventListener('change', async e => { if (e.target.id !== 'spUpload') return;
   for (const f of [...e.target.files].filter(f => /^image\//.test(f.type))){ try { const src = await asUrl(await shrink(f, 1600)); tray.unshift({id: uid(), src}); remember(src); } catch {} }
   put('meta', {id: 'tray', items: tray.slice(0, 200)}); renderSide(); });
@@ -2181,6 +2316,14 @@ async function renderPagePNG(pg, W = 1600){
     const ins = G.inset(pn.pts, (pg.gutter || 12)/2), path = new Path2D(G.path(ins)), src = srcOf(pn);
     if (src && pn.img){ const im = await loadImg(small ? await smallFor(src) : src), m = pn.img; x.save(); x.clip(path); x.drawImage(im, m.cx - m.w*m.s/2, m.cy - m.h*m.s/2, m.w*m.s, m.h*m.s); x.restore(); }
     x.lineWidth = 5; x.lineJoin = 'round'; x.strokeStyle = '#141414'; x.stroke(path);
+  }
+  for (const l of pg.layers || []){
+    try {
+      const im = await loadImg(small ? await small(l.src, 600, true) : l.src), w = l.h * (l.r || .5);
+      x.save(); x.shadowColor = 'rgba(0,0,0,.28)'; x.shadowBlur = 8; x.shadowOffsetY = 6;
+      if (l.flip){ x.translate(l.x, 0); x.scale(-1, 1); x.translate(-l.x, 0); }
+      x.drawImage(im, l.x - w/2, l.y - l.h, w, l.h); x.restore();
+    } catch {}
   }
   for (const b of pg.bubbles){
     const {ops, g} = bubbleOps(b);
