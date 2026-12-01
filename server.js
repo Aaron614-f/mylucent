@@ -1,5 +1,3 @@
-// Comic Studio (mylucent.co/comic): login, AI and saving to the volume. See comic-server.js.
-require("./comic-server.js")(app, { express, dataDir: DATA_DIR }); // server.js
 //
 // Serves the myLucent.co website. Once a Stripe payment actually completes
 // (verified via a Stripe webhook), this:
@@ -64,6 +62,8 @@ require("./comic-server.js")(app, { express, dataDir: DATA_DIR }); // server.js
 //                              sandbox domains can only send to a short
 //                              list of authorized recipients you add in
 //                              Mailgun's dashboard).
+//   COMIC_PASSWORD            - the password for Comic Studio at mylucent.co/comic
+//   OPENAI_API_KEY            - (or GEMINI_API_KEY) the AI key Comic Studio uses
 //   MAILGUN_FROM_EMAIL          - the "from" address for confirmation
 //                              emails, e.g. "myLucent.co <orders@mg.mylucent.co>"
 //                              — must be an address at MAILGUN_DOMAIN.
@@ -1851,6 +1851,9 @@ app.post(
   },
 );
 
+// Comic Studio (mylucent.co/comic): login, AI and saving to the volume. See comic-server.js.
+require("./comic-server.js")(app, { express, dataDir: DATA_DIR });
+
 app.use(express.json());
 app.use(express.urlencoded({ extended: true, limit: "10mb" })); // Mailgun forwards inbound emails as form-encoded
 app.use(express.static(__dirname));
@@ -2068,12 +2071,10 @@ app.post("/api/contact-form", async (req, res) => {
     !message ||
     !message.trim()
   ) {
-    return res
-      .status(400)
-      .json({
-        success: false,
-        error: "Please fill in your name, email, and message.",
-      });
+    return res.status(400).json({
+      success: false,
+      error: "Please fill in your name, email, and message.",
+    });
   }
 
   await createInquiryAndNotifyOwner(name, email, message);
@@ -2165,23 +2166,19 @@ app.post("/api/create-checkout-session", async (req, res) => {
   const { STRIPE_SECRET_KEY } = process.env;
   if (!STRIPE_SECRET_KEY) {
     console.error("STRIPE_SECRET_KEY is not set");
-    return res
-      .status(500)
-      .json({
-        success: false,
-        error: "Payments are not configured on the server yet.",
-      });
+    return res.status(500).json({
+      success: false,
+      error: "Payments are not configured on the server yet.",
+    });
   }
 
   const reference = req.body && req.body.reference;
   const stored = reference && pendingOrders.get(reference);
   if (!stored) {
-    return res
-      .status(404)
-      .json({
-        success: false,
-        error: "Order not found. Please go back and review your order again.",
-      });
+    return res.status(404).json({
+      success: false,
+      error: "Order not found. Please go back and review your order again.",
+    });
   }
 
   const order = stored.order;
@@ -2239,22 +2236,18 @@ app.post("/api/create-checkout-session", async (req, res) => {
         reference,
         err.message,
       );
-      return res
-        .status(500)
-        .json({
-          success: false,
-          error: "Could not start checkout. Please try again.",
-        });
+      return res.status(500).json({
+        success: false,
+        error: "Could not start checkout. Please try again.",
+      });
     }
   }
 
   if (order.size === "custom") {
-    return res
-      .status(400)
-      .json({
-        success: false,
-        error: "Online payment is not available for custom sizes yet.",
-      });
+    return res.status(400).json({
+      success: false,
+      error: "Online payment is not available for custom sizes yet.",
+    });
   }
 
   let amountCents;
@@ -2303,12 +2296,10 @@ app.post("/api/create-checkout-session", async (req, res) => {
       reference,
       err.message,
     );
-    res
-      .status(500)
-      .json({
-        success: false,
-        error: "Could not start checkout. Please try again.",
-      });
+    res.status(500).json({
+      success: false,
+      error: "Could not start checkout. Please try again.",
+    });
   }
 });
 
@@ -2321,12 +2312,10 @@ app.post("/api/create-checkout-session", async (req, res) => {
 function requireAdminKey(req, res, next) {
   const configured = process.env.ADMIN_KEY;
   if (!configured) {
-    return res
-      .status(500)
-      .json({
-        success: false,
-        error: "Server is missing ADMIN_KEY configuration.",
-      });
+    return res.status(500).json({
+      success: false,
+      error: "Server is missing ADMIN_KEY configuration.",
+    });
   }
   const provided = req.headers["x-admin-key"];
   if (!provided || provided !== configured) {
@@ -2530,13 +2519,11 @@ app.post("/api/inbox/archive", requireAdminKey, (req, res) => {
     return res.status(200).json({ success: true, archived: false });
   const liveKey = oldKey.split("#archived-")[0];
   if (inquiries.has(liveKey)) {
-    return res
-      .status(409)
-      .json({
-        success: false,
-        error:
-          "This person already has a current conversation. Archive or delete that one first, then restore this.",
-      });
+    return res.status(409).json({
+      success: false,
+      error:
+        "This person already has a current conversation. Archive or delete that one first, then restore this.",
+    });
   }
   inquiries.delete(oldKey);
   inquiries.set(liveKey, convo);
@@ -2661,12 +2648,10 @@ app.post(
             .json({ success: false, error: "Invoice data was not valid." });
         }
         if (!parsed.items || parsed.items.length === 0) {
-          return res
-            .status(400)
-            .json({
-              success: false,
-              error: "Add at least one line item to the invoice.",
-            });
+          return res.status(400).json({
+            success: false,
+            error: "Add at least one line item to the invoice.",
+          });
         }
         parsed.invoiceNumber =
           parsed.invoiceNumber ||
@@ -2746,12 +2731,10 @@ app.post(
         reference,
         err.message,
       );
-      res
-        .status(500)
-        .json({
-          success: false,
-          error: "Could not send the reply. " + err.message,
-        });
+      res.status(500).json({
+        success: false,
+        error: "Could not send the reply. " + err.message,
+      });
     }
   },
 );
@@ -2772,12 +2755,10 @@ function folderFromReq(req, res) {
   const convo = convoFromReq(req, res);
   if (!convo) return null;
   if (!convo.folder) {
-    res
-      .status(400)
-      .json({
-        success: false,
-        error: "This conversation has no work folder yet.",
-      });
+    res.status(400).json({
+      success: false,
+      error: "This conversation has no work folder yet.",
+    });
     return null;
   }
   return convo;
