@@ -173,6 +173,19 @@
     var x = parseFloat(v); return isNaN(x) ? 0 : Math.round(x);
   }
   function initials(name){ var p = String(name || '').trim().split(/\s+/); return ((p[0] || '')[0] || '').toUpperCase() + ((p[1] || '')[0] || '').toUpperCase(); }
+  // Polish = light proofread. Rewrite = turn the draft into a clear, professional reply
+  // (uses the customer's latest message for context). Both can be undone.
+  function improveReply(mode){
+    var ta = $('replyText'); var text = ta ? ta.value.trim() : ''; if (!text || S.polishing) return;
+    var c = active(), last = c && c.messages.length ? c.messages[c.messages.length - 1].text : '';
+    var label = mode === 'rewrite' ? 'Rewrite' : 'Polish';
+    S.replyText = ta.value; S.polishing = mode; S.polishMsg = ''; renderMain();
+    postJson('/api/inbox/polish', { text: text, mode: mode, customerName: c ? c.name : '', customerMessage: last }).then(function(d){
+      S.polishing = false;
+      if (!d.success){ S.polishMsg = d.error || (label + ' failed.'); renderMain(); return; }
+      S.prePolish = S.replyText; S.replyText = d.text; renderMain();
+    }).catch(function(){ S.polishing = false; S.polishMsg = label + ' failed. Try again.'; renderMain(); });
+  }
   function active(){ return S.convos.filter(function(c){ return c.reference === S.active; })[0] || null; }
   function byRef(ref){ return S.convos.filter(function(c){ return c.reference === ref; })[0] || null; }
 
@@ -489,7 +502,8 @@
         '<div id="toolbar" style="display:flex;align-items:center;gap:22px;flex-wrap:wrap;padding:12px 22px;border-top:1px solid rgba(27,39,51,0.1);margin-top:14px;">' +
           '<button class="mini" data-act="pickFiles"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m21.4 11-8.9 8.9a5.5 5.5 0 0 1-7.8-7.8l8.9-8.9a3.7 3.7 0 0 1 5.2 5.2l-8.9 8.9a1.8 1.8 0 0 1-2.6-2.6l8.2-8.2"></path></svg>Attach</button>' +
           (SpeechCtor ? '<button class="mini" id="micBtn" data-act="toggleMic"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"></rect><path d="M19 10v1a7 7 0 0 1-14 0v-1M12 18v4"></path></svg>Dictate</button>' : '') +
-          '<button class="mini" id="polishBtn" data-act="polish"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"></path></svg>' + (S.polishing ? 'Polishing…' : 'Polish') + '</button>' +
+          '<button class="mini" id="polishBtn" data-act="polish"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"></path></svg>' + (S.polishing === 'polish' ? 'Polishing…' : 'Polish') + '</button>' +
+          '<button class="mini" id="rewriteBtn" data-act="rewrite" title="Rewrite as a clear, professional reply"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"></path></svg>' + (S.polishing === 'rewrite' ? 'Rewriting…' : 'Rewrite') + '</button>' +
           (S.prePolish !== null ? '<button class="mini" data-act="undoPolish" style="color:#A9784F;">Undo</button>' : '') +
           '<button class="mini" data-act="toggleInvoice" style="color:' + (S.invoiceOpen ? INK : 'rgba(27,39,51,0.7)') + ';"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><path d="M14 2v6h6M8 13h8M8 17h5"></path></svg>Invoice / Quote</button>' +
           '<span style="flex:1;"></span><span style="font-size:11px;color:rgba(27,39,51,0.4);">or drop files here</span>' +
@@ -971,15 +985,8 @@
     pickFiles: function(){ $('replyFileInput').click(); },
     removeFile: function(t){ S.files.splice(parseInt(t.getAttribute('data-i'), 10), 1); renderChips(); },
     toggleMic: toggleMic,
-    polish: function(){
-      var ta = $('replyText'); var text = ta ? ta.value.trim() : ''; if (!text || S.polishing) return;
-      S.polishing = true; S.polishMsg = ''; renderMain();
-      postJson('/api/inbox/polish', { text: text }).then(function(d){
-        S.polishing = false;
-        if (!d.success){ S.polishMsg = d.error || 'Polish failed.'; renderMain(); return; }
-        S.prePolish = S.replyText; S.replyText = d.text; renderMain();
-      }).catch(function(){ S.polishing = false; S.polishMsg = 'Polish failed. Try again.'; renderMain(); });
-    },
+    polish: function(){ improveReply('polish'); },
+    rewrite: function(){ improveReply('rewrite'); },
     undoPolish: function(){ if (S.prePolish !== null){ S.replyText = S.prePolish; S.prePolish = null; renderMain(); } },
     toggleInvoice: function(){
       var c = active(); S.invoiceOpen = !S.invoiceOpen;
