@@ -388,6 +388,7 @@ body>.toast{position:fixed;left:16px;right:16px;bottom:16px;margin:0;border-radi
       <div><label for="styleNotes">Extra style notes (optional)</label><input id="styleNotes" placeholder="e.g. moody purple skies, lots of rain"></div>
       <div><label for="neverDraw">Never draw</label><textarea id="neverDraw" style="min-height:76px"></textarea><p class="hint">Mistakes the AI must avoid in every picture. One per line. Add anything that keeps going wrong.</p></div>
       <label style="display:flex;gap:10px;align-items:flex-start;font-weight:700;font-size:15px;cursor:pointer"><input type="checkbox" id="blurBg" checked style="width:22px;height:22px;flex:none;margin-top:2px;accent-color:#e8352e"><span>Soft blurred background<span class="hint" style="display:block;font-weight:400;margin-top:2px">Characters and action stay crisp; the background is softly out of focus. (Every picture is always drawn with spare background around the edges for trimming.)</span></span></label>
+      <label style="display:flex;gap:10px;align-items:flex-start;font-weight:700;font-size:15px;cursor:pointer"><input type="checkbox" id="dressCode" checked style="width:22px;height:22px;flex:none;margin-top:2px;accent-color:#e8352e"><span>Dress code for extras<br><span class="hint" style="font-weight:400" id="dressHint"></span></span></label>
 </div></dialog>
 <dialog id="backupDlg" class="hub"><div class="hubin">
   <div class="hubhead"><h2>Back up</h2><button type="button" class="xbtn" data-close aria-label="Close">×</button></div>
@@ -977,6 +978,9 @@ async function generateImage(text, refs, aspect, extra = {}){
   const j = await api('POST', '/api/comic/ai/image', {text, refs: sent, aspect, ...more});
   return j.url;
 }
+// dress code for people who are NOT in the cast list (background extras); cast characters are dressed exactly as written
+const DRESS_TEXT = 'Dress code for everyone who is NOT one of the named characters: any teenage girl or woman in the picture who is not a named character must have every part of her body covered. Long sleeves down to the wrists. Neck and collarbone covered, no open neckline. No bare legs at all: either a skirt or dress with opaque tights, or trousers worn with socks. Closed shoes; ankles and feet never bare. Only her face, hands and hair may show. This rule does not apply to the named characters, who are dressed exactly as described.';
+const dressText = () => book.dressCode === false ? '' : '\n' + DRESS_TEXT;
 const NEVER_DEFAULT = 'Extra side locks or extra curls of hair\nExtra fingers, hands, arms or legs\nText, letters, logos or watermarks';
 const neverList = () => String(book.never ?? NEVER_DEFAULT).split('\n').map(x => x.trim()).filter(Boolean);
 // a character's own Always / Never notes, put right next to their name
@@ -2744,7 +2748,7 @@ Keep EVERYTHING else exactly as it is: the same camera position and angle, frami
     : `Edit this comic book panel. Change ONLY the marked area (transparent in the mask, shown in red on the hint copy): ${what}.
 Everything outside the marked area must stay exactly as it is. Inside it, match the picture exactly: same comic art style, line weight, colours, lighting and perspective, so the fix blends in invisibly.`;
   if (cast.length) text += `\nCharacters in this panel: ${cast.map(c => c.name).join(', ')}. Their APPROVED model sheets are attached: anything you redraw on them must match their sheet exactly.` + cast.map(charRules).join('') + HAIR_RULE;
-  text += neverText() + '\nDo NOT add speech bubbles, captions or any text.';
+  text += neverText() + dressText() + '\nDo NOT add speech bubbles, captions or any text.';
   const refs = cast.slice(0, 4).map(c => ({label: `APPROVED model sheet for ${c.name}`, data: c.sheet.data}));
   const keepImg = fix.img; fix.on = false;
   busyPanels.set(pn.id, Date.now()); lockPanel(pn.id, true); $('#panelErr').innerHTML = ''; renderPanelStage(); renderPanels(); tickProg();
@@ -2793,7 +2797,7 @@ Scene: ${prompt}`;
     where.filter(w => w.desc).map(w => `\n${w.name}: ${w.desc}`).join('');
   text += whereTheyStand(cast, prompt);
   if (cast.length) text += HAIR_RULE;
-  text += neverText();
+  text += neverText() + dressText();
   text += breakdownText(pn, prompt);
   text += ROOM_TEXT;
   if (book.blurBg !== false && !photo) text += BLUR_TEXT;
@@ -3015,6 +3019,7 @@ $('#style').onchange = () => { book.style = $('#style').value; saveBook();
 $('#styleNotes').onchange = () => { book.styleNotes = $('#styleNotes').value.trim(); saveBook(); };
 $('#neverDraw').onchange = () => { book.never = $('#neverDraw').value; saveBook(); };
 $('#blurBg').onchange = () => { book.blurBg = $('#blurBg').checked; saveBook(); };
+$('#dressCode').onchange = () => { book.dressCode = $('#dressCode').checked; saveBook(); };
 
 /* ---------- backup ---------- */
 $('#exportBtn').onclick = async () => {
@@ -3046,7 +3051,7 @@ $('#importFile').onchange = async e => {
     renderChars(); renderPages(); showTopErr('');
   } catch { showTopErr('That file is not a Comic Studio backup.'); }
 };
-function fillBook(){ $('#neverDraw').value = book.never ?? NEVER_DEFAULT; $('#blurBg').checked = book.blurBg !== false; $('#bookTitle').value = book.title || ''; $('#style').value = STYLES[book.style] ? book.style : 'classic'; $('#styleNotes').value = book.styleNotes || ''; }
+function fillBook(){ $('#dressCode').checked = book.dressCode !== false; $('#dressHint').textContent = 'Added to every panel drawing and fix: ' + DRESS_TEXT; $('#neverDraw').value = book.never ?? NEVER_DEFAULT; $('#blurBg').checked = book.blurBg !== false; $('#bookTitle').value = book.title || ''; $('#style').value = STYLES[book.style] ? book.style : 'classic'; $('#styleNotes').value = book.styleNotes || ''; }
 
 window.__cs = {get pages(){ return pages; }, get cur(){ return cur; }, get chars(){ return chars; }, renderPagePNG}; // handy for testing
 /* ---------- login ---------- */
