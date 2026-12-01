@@ -297,6 +297,7 @@ body>.toast{position:fixed;left:16px;right:16px;bottom:16px;margin:0;border-radi
     <button type="button" data-hub="styleDlg">✎ Book style</button>
     <button type="button" data-hub="backupDlg">⇩ Backup</button>
     <button id="openSettings" type="button">⚙ AI</button>
+    <button type="button" onclick="location.href='/comic/books'">❦ Occasion Books</button>
     <span id="saveState" class="hint" style="margin:0 0 0 4px;color:#141414;font-weight:800" aria-live="polite"></span>
   </nav>
 </header>
@@ -813,7 +814,7 @@ async function poll(){
     if (j.reset){ syncBoot = j.boot; syncSeq = j.seq; await reloadAll(); return; }
     syncSeq = j.seq;
     const again = deferred; deferred = [];
-    for (const c of again.concat(j.changes || [])){ if (c.by === SID && !again.includes(c)) continue; await pullDoc(c); }
+    for (const c of again.concat(j.changes || [])){ if (c.by === SID && !again.includes(c)) continue; if (!['chars', 'places', 'pages', 'meta'].includes(c.store)) continue; await pullDoc(c); }
   } catch {} finally { polling = false; flushRemote(); }
 }
 async function reloadAll(){

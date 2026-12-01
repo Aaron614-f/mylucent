@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Occasion Books</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,600;1,500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--ground:#FAFAF8;--panel:#FFFFFF;--line:#E4E2DC;--line2:#D8D5CE;--ink:#1C1C21;--muted:#5F5D66;--accent:#5B2A4E;--accent2:#3F1C36;--tint:#F4EEF2;--warn:#F7EBDD;--bad:#A3241E}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--ground);color:var(--ink);font:15px/1.45 Inter,system-ui,sans-serif}
+h1,h2,h3{margin:0}
+.serif{font-family:'Playfair Display',Georgia,serif}
+button{font:600 14px Inter,sans-serif;cursor:pointer;border-radius:10px;height:42px;padding:0 16px;border:1px solid var(--line2);background:#fff;color:var(--ink)}
+button:hover{border-color:var(--muted)}
+button.go{background:var(--accent);border-color:var(--accent);color:#fff}
+button.go:hover{background:var(--accent2)}
+button.line{border-color:var(--accent);color:var(--accent)}
+button:disabled{opacity:.5;cursor:default}
+button.small{height:34px;padding:0 12px;font-size:13px}
+input,textarea,select{font:inherit;color:inherit;border:1px solid var(--line2);border-radius:10px;padding:0 12px;height:42px;background:#fff;width:100%}
+textarea{height:auto;padding:10px 12px;resize:vertical;line-height:1.45}
+input:focus,textarea:focus,select:focus,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+label{font-size:13px;color:var(--muted);display:block;margin-bottom:6px}
+.hint{font-size:13px;color:var(--muted);margin:6px 0 0}
+.err{background:#FBEDEC;color:var(--bad);border-radius:10px;padding:10px 12px;font-size:14px;margin-top:10px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px}
+header.top{height:72px;padding:0 48px;display:flex;align-items:center;justify-content:space-between;gap:16px;border-bottom:1px solid var(--line);background:#fff;position:sticky;top:0;z-index:5}
+.brand{font-family:'Playfair Display',Georgia,serif;font-size:22px;font-weight:600}
+.topnav{display:flex;gap:6px;align-items:center}
+.topnav a{color:var(--muted);text-decoration:none;padding:8px 12px;border-radius:8px;font-weight:500;font-size:14px}
+.topnav a.on,.topnav a:hover{color:var(--accent);background:var(--tint)}
+.back{width:40px;height:40px;padding:0;display:grid;place-items:center;font-size:18px}
+.steps{list-style:none;margin:0;padding:0;display:flex;gap:6px}
+.steps button{border:0;height:38px;border-radius:999px;display:flex;align-items:center;gap:8px;background:transparent;color:var(--muted);font-weight:500;padding:0 14px}
+.steps button.on{background:var(--tint);color:var(--accent);font-weight:600}
+.steps i{font-style:normal;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:12px;background:var(--line);color:var(--muted)}
+.steps .on i,.steps .done i{background:var(--accent);color:#fff}
+.save{font-size:13px;color:var(--muted);min-width:90px;text-align:right}
+.wrap{padding:32px 48px 48px;max-width:1440px;margin:0 auto}
+.lede{font-size:34px;font-weight:500;line-height:1.15}
+.grid4{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:18px}
+.tcard{display:flex;flex-direction:column;gap:10px;text-align:left;height:auto;padding:0;overflow:hidden;border-radius:14px;border:1px solid var(--line)}
+.tcard .art{height:150px;background:linear-gradient(135deg,#EFE6EC,#F7F1EA);display:grid;place-items:center;font-family:'Playfair Display',serif;font-size:40px;color:var(--accent)}
+.tcard .body{padding:0 18px 18px}
+.tcard b{font-size:17px;display:block}
+.pill{display:inline-block;font-size:12px;font-weight:600;border-radius:999px;padding:3px 10px;background:var(--tint);color:var(--accent)}
+.pill.soon{background:#EFEDE8;color:var(--muted)}
+.pill.ok{background:#E3F0E8;color:#2F5A43}
+.bar{height:6px;border-radius:9px;background:#EFEDE8;overflow:hidden}.bar>span{display:block;height:100%;background:var(--accent)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px}
+.row{display:flex;gap:12px;align-items:flex-end}
+.row>*{flex:1}
+.stack{display:flex;flex-direction:column;gap:16px}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{height:38px;border-radius:999px;font-weight:500}
+.chip.on{background:var(--tint);border-color:var(--accent);color:var(--accent);font-weight:600}
+.photos{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.ph{position:relative;aspect-ratio:1;border-radius:12px;overflow:hidden;background:#EFEDE8}
+.ph img{width:100%;height:100%;object-fit:cover;display:block}
+.ph .x{position:absolute;top:6px;right:6px;width:28px;height:28px;padding:0;border-radius:50%;font-size:14px;background:rgba(255,255,255,.92)}
+.ph.add{height:auto;padding:0;border-radius:12px;border:1.5px dashed var(--line2);display:grid;place-items:center;color:var(--muted);font-weight:600;font-size:13px;cursor:pointer;background:#fff}
+.opts{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.opt{height:auto;text-align:left;padding:14px;display:flex;flex-direction:column;gap:2px;font-weight:500}
+.opt b{font-size:15px}.opt span{font-size:13px;color:var(--muted)}
+.opt.on{border:2px solid var(--accent);background:var(--tint);padding:13px}
+.fam{display:grid;grid-template-columns:64px 1fr auto;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.fam .ph{width:64px}
+.footer{display:flex;justify-content:flex-end;gap:10px;margin-top:24px}
+.look{display:grid;grid-template-columns:200px minmax(0,1fr) 340px;gap:32px}
+.sheet{background:#fff;border:1px solid var(--line);border-radius:16px;min-height:420px;display:grid;place-items:center;overflow:hidden;position:relative}
+.sheet img{width:100%;height:auto;display:block}
+.stamp{position:absolute;top:14px;right:14px}
+.busy{color:var(--muted);text-align:center;padding:40px}
+.spin{width:28px;height:28px;border:3px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:sp 1s linear infinite;margin:0 auto 10px}
+@keyframes sp{to{transform:rotate(360deg)}}
+.ed{display:grid;grid-template-columns:minmax(0,1fr) 360px;min-height:calc(100vh - 72px)}
+.stage{padding:24px 32px 0;display:flex;flex-direction:column;min-width:0}
+.spread{flex:1;display:flex;align-items:center;justify-content:center;padding:12px 0 20px;min-height:420px}
+.spread .pgs{display:flex;box-shadow:0 18px 40px rgba(28,28,33,.12)}
+.spread canvas{display:block;cursor:pointer;background:#fff}
+.spread canvas.sel{outline:3px solid var(--accent);outline-offset:-3px}
+.strip{border-top:1px solid var(--line);display:flex;gap:12px;align-items:flex-start;overflow-x:auto;padding:14px 2px 18px}
+.strip button{height:auto;padding:0;border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:6px;flex:none;font-weight:500;font-size:12px;color:var(--muted)}
+.strip .th{display:flex;border:1px solid var(--line);border-radius:4px;overflow:hidden;background:#fff}
+.strip .th img{display:block;height:64px}
+.strip button.on{color:var(--accent);font-weight:600}.strip button.on .th{outline:3px solid var(--accent)}
+.strip .dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:4px;vertical-align:1px}
+.side{border-left:1px solid var(--line);background:#fff;padding:22px;display:flex;flex-direction:column;gap:16px;overflow:auto;max-height:calc(100vh - 72px);position:sticky;top:72px}
+.side>*{flex-shrink:0}
+.takes{display:flex;gap:8px;flex-wrap:wrap}
+.takes button{width:64px;height:64px;padding:0;overflow:hidden;border-radius:8px}
+.takes img{width:100%;height:100%;object-fit:cover;display:block}
+.takes button.on{outline:3px solid var(--accent)}
+.note{background:var(--tint);border-radius:12px;padding:14px;font-size:13px;color:var(--accent2)}
+.note.warn{background:var(--warn);color:#6B4416}
+.list{margin:0;padding-left:18px}
+#login{position:fixed;inset:0;background:var(--ground);display:grid;place-items:center;z-index:20}
+#login form{width:360px}
+#toasts{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;align-items:center;z-index:30}
+.toast{background:var(--ink);color:#fff;padding:10px 16px;border-radius:10px;font-size:14px}
+@media (max-width:1100px){.two,.look,.ed{grid-template-columns:1fr}.side{position:static;max-height:none;border-left:0;border-top:1px solid var(--line)}.wrap,header.top{padding-left:20px;padding-right:20px}}
+</style>
+</head>
+<body>
+<div id="login" hidden>
+  <form class="card stack" id="loginForm">
+    <h1 class="serif" style="font-size:26px;font-weight:600">Occasion Books</h1>
+    <p class="hint" style="margin:0">For the myLucent team. Use the Comic Studio password.</p>
+    <div><label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password" required></div>
+    <button class="go" id="loginBtn">Log in</button>
+    <div id="loginErr"></div>
+  </form>
+</div>
+<div id="app"></div>
+<input type="file" id="files" accept="image/*" multiple hidden>
+<script>
+'use strict';
+const $ = (s, r = document) => r.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const SID = 'ob-' + uid();
+const SYNC = (() => {
+  const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
+  const keyOf = v => isObj(v) ? (v.id != null ? 'i:' + v.id : v.src != null ? 's:' + v.src : null) : null;
+  const keyed = a => a.length > 0 && a.every(x => keyOf(x) != null);
+  const prim = a => a.every(x => x === null || typeof x !== 'object');
+  const same = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b);
+  const clone = v => v === undefined ? undefined : JSON.parse(JSON.stringify(v));
+  function diff(a, b, path = [], out = []){
+    if (same(a, b)) return out;
+    if (isObj(a) && isObj(b)){
+      for (const k of Object.keys(b)){ if (k === '_v') continue; if (!(k in a)) out.push({op: 'set', p: [...path, k], v: clone(b[k])}); else diff(a[k], b[k], [...path, k], out); }
+      for (const k of Object.keys(a)) if (k !== '_v' && !(k in b)) out.push({op: 'del', p: [...path, k]});
+      return out;
+    }
+    if (Array.isArray(a) && Array.isArray(b)){
+      if ((keyed(a) || !a.length) && (keyed(b) || !b.length)){
+        const ka = new Map(a.map(x => [keyOf(x), x])), kb = b.map(keyOf);
+        for (const k of ka.keys()) if (!kb.includes(k)) out.push({op: 'rem', p: path, k});
+        b.forEach((x, i) => { const k = kb[i]; if (!ka.has(k)) out.push({op: 'ins', p: path, v: clone(x), after: i ? kb[i - 1] : null}); else diff(ka.get(k), x, [...path, {k}], out); });
+        const oa = a.map(keyOf).filter(k => kb.includes(k)), ob = kb.filter(k => ka.has(k));
+        if (!same(oa, ob)) out.push({op: 'ord', p: path, v: kb});
+        return out;
+      }
+      if (prim(a) && prim(b)){ out.push({op: 'arr', p: path, v: clone(b), rem: a.filter(x => !b.includes(x))}); return out; }
+    }
+    out.push({op: 'set', p: path, v: clone(b)}); return out;
+  }
+  function walk(doc, path){
+    let cur = doc;
+    for (const seg of path){
+      if (cur == null || typeof cur !== 'object') return undefined;
+      cur = isObj(seg) ? (Array.isArray(cur) ? cur.find(x => keyOf(x) === seg.k) : undefined) : cur[seg];
+    }
+    return cur;
+  }
+  function apply(doc, ops){
+    for (const o of ops || []){
+      const p = Array.isArray(o.p) ? o.p : [];
+      if (o.op === 'set' || o.op === 'del'){
+        if (!p.length) continue;
+        const parent = walk(doc, p.slice(0, -1)), last = p[p.length - 1];
+        if (parent == null || typeof parent !== 'object') continue;
+        if (isObj(last)){ if (!Array.isArray(parent)) continue; const i = parent.findIndex(x => keyOf(x) === last.k); if (i < 0) continue; if (o.op === 'del') parent.splice(i, 1); else parent[i] = clone(o.v); continue; }
+        if (typeof last !== 'string' && typeof last !== 'number') continue;
+        if (last === '__proto__' || last === 'constructor' || last === 'prototype') continue;
+        if (o.op === 'del') delete parent[last]; else parent[last] = clone(o.v);
+        continue;
+      }
+      let arr = walk(doc, p);
+      if (!Array.isArray(arr)){
+        if (o.op !== 'ins' && o.op !== 'arr') continue;
+        const parent = walk(doc, p.slice(0, -1)), last = p[p.length - 1];
+        if (!parent || typeof parent !== 'object' || isObj(last) || last === '__proto__' || last === 'constructor' || last === 'prototype') continue;
+        arr = parent[last] = [];
+      }
+      if (o.op === 'rem'){ const i = arr.findIndex(x => keyOf(x) === o.k); if (i >= 0) arr.splice(i, 1); }
+      else if (o.op === 'ins'){
+        const k = keyOf(o.v); if (k == null) continue;
+        const j = arr.findIndex(x => keyOf(x) === k); if (j >= 0){ arr[j] = clone(o.v); continue; }
+        const a = o.after == null ? -1 : arr.findIndex(x => keyOf(x) === o.after);
+        arr.splice(o.after == null ? 0 : a < 0 ? arr.length : a + 1, 0, clone(o.v));
+      }
+      else if (o.op === 'ord'){
+        const pos = new Map((o.v || []).map((k, i) => [k, i]));
+        const listed = arr.filter(x => pos.has(keyOf(x))).sort((x, y) => pos.get(keyOf(x)) - pos.get(keyOf(y))), rest = arr.filter(x => !pos.has(keyOf(x)));
+        arr.splice(0, arr.length, ...listed, ...rest);
+      }
+      else if (o.op === 'arr'){
+        const full = Array.isArray(o.v) ? o.v : [], rem = Array.isArray(o.rem) ? o.rem : [];
+        const extra = arr.filter(x => !full.includes(x) && !rem.includes(x));
+        arr.splice(0, arr.length, ...clone(full), ...extra);
+      }
+    }
+    return doc;
+  }
+  // a panel's picture is remembered by its address (src) as well as its place in the takes list, so merged lists stay right
+  function fixup(store, doc, trust){
+    if (store !== 'pages' || !doc || !Array.isArray(doc.panels)) return doc;
+    for (const pn of doc.panels){
+      if (!pn || typeof pn !== 'object') continue;
+      if (!Array.isArray(pn.takes)) pn.takes = [];
+      const im = pn.img;
+      if (im && typeof im === 'object' && !im.upload){
+        if (trust === 'take'){ if (pn.takes[im.take]) im.src = pn.takes[im.take]; }
+        else if (im.src){ let i = pn.takes.indexOf(im.src); if (i < 0){ pn.takes.push(im.src); i = pn.takes.length - 1; } im.take = i; }
+      }
+      if (!(pn.pick >= 0 && pn.pick < pn.takes.length)) pn.pick = Math.max(0, pn.takes.length - 1);
+    }
+    return doc;
+  }
+  return {diff, apply, fixup, clone, same};
+})();
+
+
+/* ---------- what a book can be ---------- */
+const SIZES = {
+  sq20: {name: 'Square', dim: '20 × 20 cm', w: 200, h: 200, note: 'Most popular · gift size'},
+  portrait: {name: 'Portrait', dim: '21 × 28 cm', w: 210, h: 280, note: 'Classic picture book'},
+  landscape: {name: 'Landscape', dim: '28 × 21 cm', w: 280, h: 210, note: 'Wide pictures'},
+  sq15: {name: 'Small square', dim: '15 × 15 cm', w: 150, h: 150, note: 'Party favour size'}
+};
+const ART = {
+  comic: {name: 'Comic', note: 'Clean lines, bright colours', text: 'clean modern comic-book art for children: confident black ink outlines, soft cel shading, warm bright colours, expressive friendly faces'},
+  storybook: {name: 'Storybook', note: 'Soft painted picture book', text: "classic children's picture-book illustration: soft painted shading, gentle outlines, warm cosy colours, rich but calm"},
+  watercolour: {name: 'Soft watercolour', note: 'Light, delicate washes', text: 'soft watercolour illustration: loose delicate washes, fine pencil lines, pale airy palette with plenty of white paper'}
+};
+const PARENTS = [['Mommy', 'Tatty'], ['Ima', 'Abba'], ['Mummy', 'Daddy']];
+const LAYOUTS = {under: 'Picture with words underneath', top: 'Words on top, picture below', over: 'Full picture, words on a band'};
+const LONG = 'his long, uncut hair (before his first haircut), no kippah yet';
+const SHORT = "his new short haircut with exactly one peyah (side lock) in front of each ear, exactly as on the AFTER view of his sheet, his new kippah, and his tzitzis with the strings showing";
+// the Upsherin book: text with {name}, {Mommy}, {Tatty}, {Zaidy}, {Bobby}, {date} filled in from the child's details
+const TEMPLATES = {
+  upsherin: {name: 'Upsherin', note: '12 pages · boys turning three', pages: [
+    {key: 'cover', title: 'Cover', layout: 'cover', text: '{name}’s Upsherin', sub: 'A very special day', who: [], look: LONG + ', a big happy smile', pic: '{name} smiling at the viewer, his long curly hair catching the light; a small pair of scissors and a little kippah rest on a table beside him. Simple warm background.'},
+    {key: 'p1', title: 'Waking up', text: 'Good morning, {name}! Today is a very special day. Today {name} is three years old!', who: [], look: LONG + ', in pyjamas', pic: 'He sits up in his bed, hair messy, stretching happily; morning sun streams through the window of his cosy bedroom.'},
+    {key: 'p2', title: 'Modeh Ani', text: 'Before anything else, {name} says Modeh Ani: “Thank You, Hashem, for giving me back my neshama!”', who: [], look: LONG + ', in pyjamas', pic: 'Still sitting in bed, his hands together and eyes closed, saying Modeh Ani with a small smile.'},
+    {key: 'p3', title: 'The surprise', text: '{Mommy} and {Tatty} have a surprise for {name}: a brand-new kippah and his very own tzitzis!', who: ['mom', 'dad'], look: LONG + ', in a white shirt, eyes wide with excitement', pic: 'His mother and father kneel beside him holding an open gift box with a new kippah and small tzitzis inside.'},
+    {key: 'p4', title: 'His tzitzis', text: '{name} puts on his tzitzis and kisses the strings, just like {Tatty} does.', who: ['dad'], look: 'his long, uncut hair (before his first haircut), his NEW kippah, and his tzitzis with the strings showing', pic: 'He kisses the strings of his new tzitzis while his father, wearing his own tzitzis, smiles proudly beside him.'},
+    {key: 'p5', title: 'Everyone comes', text: 'Ding-dong! {Zaidy} and {Bobby}, aunts, uncles and cousins all come to celebrate with {name}.', who: ['zaidy', 'bobby'], look: 'his long, uncut hair (before his first haircut), his new kippah, tzitzis, white shirt and Shabbos trousers', pic: 'The front door is open and the family arrive with smiles and wrapped gifts; he waves hello in the hallway.'},
+    {key: 'p6', title: 'The first snip', text: '{Zaidy} holds the scissors very carefully. Snip! The very first curl falls into {Bobby}’s hand. Everybody sings, “Mazel tov!”', who: ['zaidy', 'bobby', 'dad'], look: 'his long hair, with the very first curl just being cut, his kippah and tzitzis', pic: 'He sits on his father’s lap; his grandfather gently cuts the first curl with scissors and his grandmother holds out her hand to catch it; relatives clap in the background.'},
+    {key: 'p7', title: 'Everyone’s turn', text: 'One by one, everyone takes a turn. Snip, snip, snip! {name} sits as still as he can.', who: ['dad'], look: 'his hair now mostly cut short, with one peyah left in front of each ear, his kippah and tzitzis', pic: 'Relatives line up taking turns with the scissors; he sits very still on a chair, proud and a little giggly.'},
+    {key: 'p8', title: 'The mirror', text: '{name} looks in the mirror. “Look at my peyos!” Now everyone can see what a big boy he is.', who: [], look: SHORT, pic: 'He stands in front of a mirror touching his new peyos, delighted; we see his happy face in the mirror.'},
+    {key: 'p9', title: 'Sweet letters', text: '{Tatty} points to the Alef-Beis, and every letter is sweet with honey. The Torah is sweet!', who: ['dad'], look: SHORT, pic: 'At a table his father points to a large Alef-Beis card with drops of honey on the letters; he happily licks honey from his finger. The Hebrew letters on the card are the only writing in the picture.'},
+    {key: 'p10', title: 'Tzedakah', text: '{name} drops a coin into the tzedakah box. Clink! Helping others makes Hashem happy.', who: [], look: SHORT, pic: 'Close view of him dropping a shiny coin into a blue tzedakah box, smiling.'},
+    {key: 'p11', title: 'Singing', text: 'Everyone sings “Torah Tziva” together, and there are candies for all the children.', who: ['dad'], look: SHORT, pic: 'He is lifted onto his father’s shoulders while the family sing and dance in a circle; cousins happily catch wrapped candies.'},
+    {key: 'p12', title: 'Bedtime', text: 'At bedtime, {name} says Shema in his new kippah. Goodnight, {name}. Mazel tov!', who: ['mom'], look: SHORT + ', in pyjamas with his kippah on', pic: 'In bed with his hand covering his eyes saying Shema, his mother sitting on the edge of the bed; soft night light.'},
+    {key: 'back', title: 'Back cover', layout: 'back', text: 'Made with love for {name} on his Upsherin, {date}. From {Mommy} and {Tatty}.', who: [], look: SHORT + ', a calm happy smile', pic: 'A simple head-and-shoulders portrait of him smiling, plain soft background, suitable for a small round frame.'}
+  ]},
+  cheder: {name: 'First day of cheder', note: 'Coming soon', soon: true},
+  barmitzvah: {name: 'Bar Mitzvah', note: 'Coming soon', soon: true},
+  birthday: {name: 'Birthday', note: 'Coming soon', soon: true}
+};
+const WHO = {mom: b => [b.mom, 'his mother'], dad: b => [b.dad, 'his father'], zaidy: b => [b.zaidy, 'his grandfather'], bobby: b => [b.bobby, 'his grandmother']};
+const DRESS = 'Modest dress: every woman and girl in the picture (including his mother and grandmother) has every part of her body covered: long sleeves to the wrists, neck and collarbone covered, a skirt or dress with opaque tights (or trousers with socks), closed shoes. Only face, hands and hair show. Men and boys wear modest, neat clothes.';
+const fill = (s, b) => String(s || '').replace(/\{(name|Mommy|Tatty|Zaidy|Bobby|date|hebName)\}/g, (m, k) => ({name: b.name || 'Yossi', Mommy: b.mom || 'Mommy', Tatty: b.dad || 'Tatty', Zaidy: b.zaidy || 'Zaidy', Bobby: b.bobby || 'Bobby', date: b.date || '', hebName: b.hebName || ''}[k]));
+
+/* ---------- server ---------- */
+let srv = {};
+async function api(method, url, body){
+  let r;
+  try { r = await fetch(url, {method, credentials: 'same-origin', headers: body ? {'Content-Type': 'application/json'} : {}, body: body ? JSON.stringify(body) : undefined}); }
+  catch { throw new Error('Could not reach the myLucent server. Check your internet connection.'); }
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401 && j.login){ showLogin('Please log in again.'); throw new Error('Please log in again.'); }
+  if (!r.ok){ const e = new Error(j.error || 'Server error ' + r.status); e.gone = !!j.gone; throw e; }
+  return j;
+}
+function toast(m){ const t = document.createElement('div'); t.className = 'toast'; t.textContent = m; ($('#toasts') || document.body.appendChild(Object.assign(document.createElement('div'), {id: 'toasts'}))).appendChild(t); setTimeout(() => t.remove(), 3800); }
+function shrink(file, max = 1600){ return new Promise((res, rej) => { const u = URL.createObjectURL(file), im = new Image();
+  im.onload = () => { const k = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas');
+    c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u); res(c.toDataURL('image/jpeg', .9)); };
+  im.onerror = () => { URL.revokeObjectURL(u); rej(new Error('Could not read that photo.')); }; im.src = u; }); }
+const uploadPhoto = async f => (await api('POST', '/api/comic/img', {data: await shrink(f)})).url;
+
+/* ---------- saving: small changes, merged on the server, so the team can work on the same book ---------- */
+const docs = new Map();                 // id -> {base, local, timer, saving, again}
+let curId = null, step = 'child', selPage = null, needRender = false, failed = false;
+const B = () => docs.get(curId)?.local;
+function track(S){ docs.set(S.id, {base: SYNC.clone(S), local: SYNC.clone(S)}); }
+function change(fn, id = curId){ const e = docs.get(id); if (!e) return; fn(e.local); e.local.updated = Date.now(); queue(id); }
+function queue(id, wait = 700){ const e = docs.get(id); clearTimeout(e.timer); e.timer = setTimeout(() => flush(id), wait); saveState(); }
+async function flush(id){
+  const e = docs.get(id); if (!e) return;
+  if (e.saving){ e.again = true; return; }
+  const ops = e.base ? SYNC.diff(e.base, e.local) : [{op: 'put', v: SYNC.clone(e.local)}];
+  if (!ops.length){ saveState(); return; }
+  const sent = SYNC.clone(e.local); e.saving = true; saveState();
+  try {
+    const j = await api('POST', `/api/comic/ops/obooks/${id}`, {ops, by: SID});
+    const later = SYNC.diff(sent, e.local);          // typed while it was saving
+    e.base = j.doc; e.local = SYNC.apply(SYNC.clone(j.doc), later); failed = false;
+  } catch (err){ failed = true; if (err.gone){ docs.delete(id); toast('Someone else deleted this book.'); if (curId === id){ curId = null; render(); } return; } setTimeout(() => queue(id, 0), 3000); }
+  finally { e.saving = false; saveState(); if (e.again){ e.again = false; queue(id, 0); } }
+}
+function saveState(){ const el = $('#save'); if (!el) return; const busy = [...docs.values()].some(e => e.saving || e.timer && SYNC.diff(e.base || {}, e.local).length);
+  el.textContent = failed ? 'Not saved yet, retrying…' : busy ? 'Saving…' : 'Saved'; el.style.color = failed ? 'var(--bad)' : ''; }
+let syncBoot = null, syncSeq = 0, others = {};
+async function loadAll(){
+  const j = await api('GET', '/api/comic/all?stores=obooks');
+  syncBoot = j._sync.boot; syncSeq = j._sync.seq;
+  for (const S of j.obooks || []){ const e = docs.get(S.id); if (!e || !e.saving && !SYNC.diff(e.base || {}, e.local).length) track(S); }
+}
+async function poll(){
+  if (document.hidden || !syncBoot) return;
+  try {
+    const j = await api('GET', `/api/comic/changes?since=${syncSeq}&boot=${syncBoot}`);
+    const nb = Object.fromEntries(Object.entries(j.busy || {}).filter(([k, by]) => k.startsWith('ob') && by !== SID));
+    let dirty = JSON.stringify(nb) !== JSON.stringify(others); others = nb;
+    if (j.reset){ await loadAll(); dirty = true; }
+    else {
+      syncSeq = j.seq;
+      for (const c of j.changes || []){
+        if (c.store !== 'obooks' || c.by === SID) continue;
+        const e = docs.get(c.id);
+        if (c.deleted){ if (e){ docs.delete(c.id); if (curId === c.id) curId = null; dirty = true; } continue; }
+        if (e && e.base && e.base._v >= c.v) continue;
+        const S = (await api('GET', `/api/comic/doc/obooks/${c.id}`)).doc;
+        if (!e){ track(S); dirty = true; continue; }
+        const mine = SYNC.diff(e.base || {}, e.local);
+        e.base = S; e.local = SYNC.apply(SYNC.clone(S), mine); dirty = true;
+      }
+    }
+    if (dirty) softRender();
+  } catch {}
+}
+// never redraw under someone's fingers while they type
+function softRender(){ const a = document.activeElement; if (a && $('#app').contains(a) && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) needRender = true; else render(); }
+document.addEventListener('focusout', () => setTimeout(() => { if (needRender && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '')){ needRender = false; render(); } }, 0));
+
+/* ---------- a new book ---------- */
+function newBook(tpl){
+  const T = TEMPLATES[tpl];
+  return {id: uid(), template: tpl, name: '', hebName: '', date: '', mom: 'Mommy', dad: 'Tatty', zaidy: 'Zaidy', bobby: 'Bobby', size: 'sq20', style: 'comic',
+    photos: [], family: [], familyNotes: '', look: {always: 'black velvet kippah, white tzitzis with the strings showing, white shirt, navy trousers', never: '', notes: ''},
+    pages: T.pages.map(p => ({id: uid(), ...SYNC.clone(p), layout: p.layout || 'under', takes: [], pick: 0, ok: false})), created: Date.now(), updated: Date.now()};
+}
+const pic = pg => pg.takes[pg.pick] || pg.takes[pg.takes.length - 1] || null;
+const storyNo = (b, pg) => { const s = b.pages.filter(p => p.layout !== 'cover' && p.layout !== 'back'); const i = s.indexOf(pg); return i < 0 ? null : i + 1; };
+function progress(b){
+  const drawn = b.pages.filter(pic).length, ok = b.pages.filter(p => p.ok && pic(p)).length, n = b.pages.length;
+  const pct = Math.round(((b.photos.length && b.name ? 1 : 0) * 10 + (b.look?.sheet ? 20 : 0) + drawn / n * 40 + ok / n * 30));
+  const label = !b.name || !b.photos.length ? 'Details needed' : !b.look?.sheet ? 'Look to approve' : drawn < n ? `${drawn} of ${n} pages drawn` : ok < n ? `${ok} of ${n} pages approved` : 'Ready to print';
+  return {pct, label, drawn, ok, n};
+}
+
+/* ---------- screens ---------- */
+const STEPS = [['child', 'The child'], ['look', 'His look'], ['pages', 'The pages'], ['print', 'Print']];
+function render(){
+  const app = $('#app'), b = B();
+  if (!b){ curId = null; app.innerHTML = libHTML(); return; }
+  const si = STEPS.findIndex(s => s[0] === step);
+  const done = {child: !!(b.name && b.photos.length), look: !!b.look.sheet, pages: progress(b).ok === b.pages.length};
+  app.innerHTML = `<header class="top">
+    <div style="display:flex;align-items:center;gap:16px;min-width:0"><button class="back" data-act="home" aria-label="Back to all books">←</button>
+      <div class="brand" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(fill('{name}', b))}’s ${esc(TEMPLATES[b.template].name)}</div>
+      <span class="hint" style="margin:0;white-space:nowrap">${esc(SIZES[b.size].name)} ${esc(SIZES[b.size].dim)} · ${esc(ART[b.style].name)}</span></div>
+    <ol class="steps" aria-label="Steps">${STEPS.map(([k, l], i) => `<li><button class="${k === step ? 'on' : ''} ${done[k] && k !== step ? 'done' : ''}" data-step="${k}" ${k === step ? 'aria-current="step"' : ''}><i>${done[k] && k !== step ? '✓' : i + 1}</i>${l}</button></li>`).join('')}</ol>
+    <span class="save" id="save" aria-live="polite"></span></header>
+  ${step === 'child' ? childHTML(b) : step === 'look' ? lookHTML(b) : step === 'pages' ? pagesHTML(b) : printHTML(b)}`;
+  saveState();
+  if (step === 'pages') drawEditor(b);
+  if (step === 'print') fillThumbs(b);
+}
+function libHTML(){
+  const books = [...docs.values()].map(e => e.local).sort((a, b) => (b.updated || 0) - (a.updated || 0));
+  return `<header class="top"><div style="display:flex;align-items:center;gap:28px"><div class="brand">Occasion Books</div>
+    <nav class="topnav"><a href="/comic/books" class="on">Books</a><a href="/comic">Comic Studio</a></nav></div><span class="save" id="save"></span></header>
+  <div class="wrap stack" style="gap:36px">
+    <section class="stack"><div><h1 class="serif lede">Start a new book</h1><p class="hint" style="font-size:15px">Pick an occasion. Add the child’s photos, approve his look, and he appears on every page.</p></div>
+      <div class="grid4">${Object.entries(TEMPLATES).map(([k, t]) => `<button class="tcard" data-new="${k}" ${t.soon ? 'disabled' : ''}><div class="art">${t.soon ? '·' : '✂'}</div><div class="body"><span class="pill ${t.soon ? 'soon' : ''}">${t.soon ? 'Coming soon' : 'Ready'}</span><b style="margin-top:8px">${esc(t.name)}</b><span class="hint">${esc(t.note)}</span></div></button>`).join('')}</div></section>
+    <section class="stack"><h2 class="serif" style="font-size:24px;font-weight:500">Books in progress</h2>
+      ${books.length ? `<div class="grid4">${books.map(b => { const p = progress(b), cov = b.pages[0] && pic(b.pages[0]);
+        return `<div class="card stack" style="padding:0;overflow:hidden;gap:0"><button class="tcard" style="border:0;border-radius:0" data-open="${esc(b.id)}"><div class="art" style="${cov ? `background:url('${esc(cov)}') center/cover` : ''}">${cov ? '' : '❦'}</div>
+          <div class="body stack" style="gap:8px"><b>${esc(fill('{name}', b))}’s ${esc(TEMPLATES[b.template].name)}</b><span class="hint" style="margin:0">${esc(p.label)} · ${esc(SIZES[b.size].dim)}</span><div class="bar"><span style="width:${p.pct}%"></span></div></div></button>
+          <div style="padding:0 18px 14px;display:flex;justify-content:flex-end"><button class="small" data-del="${esc(b.id)}">Delete</button></div></div>`; }).join('')}</div>` : '<p class="hint">No books yet.</p>'}</section></div>`;
+}
+const field = (f, label, v, ph = '', extra = '') => `<div><label for="f-${f}">${label}</label><input id="f-${f}" data-f="${f}" value="${esc(v)}" placeholder="${esc(ph)}" ${extra}></div>`;
+function childHTML(b){
+  const pi = PARENTS.findIndex(([m, d]) => m === b.mom && d === b.dad);
+  return `<div class="wrap"><div class="two">
+    <section class="stack"><h1 class="serif lede">Tell us about the child</h1>
+      <div class="row">${field('name', 'His name', b.name, 'Yossi')}${field('hebName', 'Hebrew name (optional)', b.hebName, 'יוסף', 'dir="auto"')}</div>
+      ${field('date', 'Upsherin date, as it should be printed', b.date, '14 Kislev 5787')}
+      <div><label>He calls his parents</label><div class="chips">${PARENTS.map(([m, d], i) => `<button class="chip ${i === pi ? 'on' : ''}" data-parents="${i}">${m} &amp; ${d}</button>`).join('')}<button class="chip ${pi < 0 ? 'on' : ''}" data-parents="-1">Other…</button></div></div>
+      ${pi < 0 ? `<div class="row">${field('mom', 'Mother', b.mom)}${field('dad', 'Father', b.dad)}</div>` : ''}
+      <div class="row">${field('zaidy', 'Grandfather is called', b.zaidy)}${field('bobby', 'Grandmother is called', b.bobby)}</div>
+      <div><label>His photos <span style="color:var(--muted)">(3 or more: face, side, smiling)</span></label>
+        <div class="photos">${b.photos.map(p => `<div class="ph"><img src="${esc(p.src)}" alt="Photo of the child"><button class="x" data-delphoto="${esc(p.id)}" aria-label="Remove photo">✕</button></div>`).join('')}
+          <button class="ph add" data-add="child">+ Add photos</button></div>
+        <p class="hint">Clear, bright photos of his face work best. His hair before the haircut is copied from these.</p></div>
+    </section>
+    <section class="stack">
+      <div><label>Book size</label><div class="opts">${Object.entries(SIZES).map(([k, s]) => `<button class="opt ${b.size === k ? 'on' : ''}" data-size="${k}"><b>${s.name} · ${s.dim}</b><span>${s.note}</span></button>`).join('')}</div></div>
+      <div><label>Picture style</label><div class="opts" style="grid-template-columns:repeat(3,1fr)">${Object.entries(ART).map(([k, s]) => `<button class="opt ${b.style === k ? 'on' : ''}" data-style="${k}"><b>${s.name}</b><span>${s.note}</span></button>`).join('')}</div>
+        ${b.look.sheet ? '<p class="hint">Changing the style after his look is approved means drawing his look again.</p>' : ''}</div>
+      <div class="card" style="padding:16px 18px"><h2 style="font-size:15px;font-weight:600">Family in the book <span class="hint">(optional)</span></h2>
+        <p class="hint">Add a photo so a parent or grandparent is drawn like themselves. Without one, they’re drawn as friendly made-up people.</p>
+        ${b.family.map(f => `<div class="fam"><div class="ph">${f.photos[0] ? `<img src="${esc(f.photos[0])}" alt="">` : ''}</div>
+          <select data-famrole="${esc(f.id)}" aria-label="Who is this">${Object.keys(WHO).map(r => `<option value="${r}" ${f.role === r ? 'selected' : ''}>${esc(WHO[r](b)[0])} (${WHO[r](b)[1]})</option>`).join('')}</select>
+          <button class="small" data-delfam="${esc(f.id)}">Remove</button></div>`).join('')}
+        <div style="margin-top:10px"><button class="small" data-add="family">+ Add a family member’s photo</button></div>
+        <div style="margin-top:12px"><label for="f-familyNotes">How the family should look (optional)</label><textarea id="f-familyNotes" data-f="familyNotes" rows="2" placeholder="e.g. Tatty has a short brown beard and glasses; Mommy wears a shoulder-length sheitel">${esc(b.familyNotes)}</textarea></div></div>
+    </section></div>
+    <div class="footer"><button data-act="home">Save for later</button><button class="go" data-step="look" ${b.name && b.photos.length ? '' : 'disabled'}>Next: draw his look →</button></div>
+    ${b.name && b.photos.length ? '' : '<p class="hint" style="text-align:right">Add his name and at least one photo to go on.</p>'}</div>`;
+}
+let sheetBusy = new Set();
+function lookHTML(b){
+  const L = b.look, show = L.sheet || L.draft, busy = sheetBusy.has(b.id) || others['ob-sheet-' + b.id];
+  return `<div class="wrap"><div class="look">
+    <aside class="stack" style="gap:12px"><h2 style="font-size:14px;font-weight:600;color:var(--muted)">From his photos</h2>
+      ${b.photos.map(p => `<div class="ph" style="aspect-ratio:4/5"><img src="${esc(p.src)}" alt="Photo of the child"></div>`).join('')}</aside>
+    <section class="stack" style="min-width:0"><div><h1 class="serif lede">This is how ${esc(fill('{name}', b))} will look on every page</h1>
+      <p class="hint" style="font-size:15px">Check his face, hair, kippah and clothes, before and after the haircut. Every page copies this picture.</p></div>
+      <div class="sheet">${busy ? `<div class="busy"><div class="spin"></div>${sheetBusy.has(b.id) ? 'Drawing his look… about a minute.' : 'A teammate is drawing his look…'}</div>` : show ? `<img src="${esc(show)}" alt="Character sheet of ${esc(b.name)}">${L.sheet ? '<span class="pill ok stamp">✓ Approved</span>' : ''}` : `<div class="busy">No look yet.<br><button class="go" style="margin-top:14px" data-act="sheet">Draw his look</button></div>`}</div>
+      <div id="lookErr"></div></section>
+    <aside class="stack">
+      ${L.sheet ? `<div class="card stack" style="gap:10px"><h2 style="font-size:16px;font-weight:600">Approved</h2><p class="hint" style="margin:0">Every page uses this look. Want to change it? Unlock it, then redraw. Pages already drawn keep their pictures.</p><button data-act="unlock">Unlock and change his look</button></div>
+      <button class="go" style="height:52px;font-size:16px" data-step="pages">Go to the pages →</button>` : `
+      <div class="card stack" style="gap:12px"><h2 style="font-size:16px;font-weight:600">Not quite right?</h2>
+        <div><label for="f-look.notes">Say what to change, then redraw</label><textarea id="f-look.notes" data-f="look.notes" rows="3" placeholder="e.g. hair a little lighter brown, and a bigger smile">${esc(L.notes)}</textarea></div>
+        <button class="line" data-act="sheet" ${busy ? 'disabled' : ''}>${show ? 'Redraw his look' : 'Draw his look'}</button></div>
+      <div class="card stack" style="gap:12px"><h2 style="font-size:16px;font-weight:600">Keep on every page</h2>
+        <div><label for="f-look.always">Always</label><input id="f-look.always" data-f="look.always" value="${esc(L.always)}"></div>
+        <div><label for="f-look.never">Never</label><input id="f-look.never" data-f="look.never" value="${esc(L.never)}" placeholder="e.g. cap, glasses"></div>
+        <p class="hint" style="margin:0">Before the haircut pages he’s drawn with long hair; from the haircut on, with short hair and peyos.</p></div>
+      <button class="go" style="height:52px;font-size:16px" data-act="approve" ${L.draft && !busy ? '' : 'disabled'}>Approve his look →</button>`}
+    </aside></div></div>`;
+}
+let drawing = new Map();         // page id -> start time (this browser)
+const pgBusy = pg => drawing.has(pg.id) || !!others['ob-' + pg.id];
+function spreads(b){ const out = [], P = b.pages; let i = 0;
+  while (i < P.length){ const p = P[i]; if (p.layout === 'cover' || p.layout === 'back' || !P[i + 1] || P[i + 1].layout === 'back'){ out.push([p]); i++; } else { out.push([p, P[i + 1]]); i += 2; } }
+  return out; }
+function pagesHTML(b){
+  if (!b.look.sheet) return `<div class="wrap"><div class="note warn">Approve his look first, so every page draws him the same way. <button class="small" data-step="look" style="margin-left:8px">Go to his look</button></div></div>`;
+  if (!selPage || !b.pages.some(p => p.id === selPage)) selPage = b.pages[0].id;
+  const pg = b.pages.find(p => p.id === selPage), sp = spreads(b), P = progress(b), missing = b.pages.filter(p => !pic(p) && !pgBusy(p)).length;
+  const label = p => p.layout === 'cover' ? 'Cover' : p.layout === 'back' ? 'Back' : String(storyNo(b, p));
+  return `<div class="ed"><section class="stage">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><p class="hint" style="margin:0">${P.drawn} of ${P.n} drawn · ${P.ok} approved${drawing.size ? ` · drawing ${drawing.size} now` : ''}</p>
+      ${missing ? `<button class="go small" data-act="drawall">Draw the ${missing === P.n ? 'whole book' : missing + ' missing page' + (missing > 1 ? 's' : '')}</button>` : ''}</div>
+    <div class="spread" id="spread"></div>
+    <nav class="strip" aria-label="All pages">${sp.map(s => `<button class="${s.some(p => p.id === selPage) ? 'on' : ''}" data-pg="${esc(s[0].id)}"><span class="th">${s.map(p => `<img data-th="${esc(p.id)}" alt="">`).join('')}</span>
+      <span>${s.map(p => `<span class="dot" style="background:${pgBusy(p) ? '#C9A227' : p.ok && pic(p) ? '#2F7A4F' : pic(p) ? 'var(--accent)' : 'var(--line2)'}"></span>`).join('')}${s.map(label).join('–')}</span></button>`).join('')}</nav>
+  </section>
+  <aside class="side">
+    <div><h2 style="font-size:16px;font-weight:600">${pg.layout === 'cover' ? 'Cover' : pg.layout === 'back' ? 'Back cover' : 'Page ' + storyNo(b, pg)} · ${esc(pg.title)}</h2>
+      <p class="hint" style="margin-top:4px">${pg.ok && pic(pg) ? '<span class="pill ok">✓ Approved</span>' : pic(pg) ? 'Drawn, not approved yet' : 'Not drawn yet'}</p></div>
+    <div><label for="pt">${pg.layout === 'cover' ? 'Title' : 'Words on the page'}</label><textarea id="pt" data-pf="text" rows="${pg.layout === 'cover' ? 2 : 4}">${esc(pg.text)}</textarea>
+      <p class="hint">{name}, {Mommy}, {Tatty}, {Zaidy}, {Bobby} and {date} fill in by themselves.</p></div>
+    ${pg.layout === 'cover' ? `<div><label for="ps">Under the title</label><input id="ps" data-pf="sub" value="${esc(pg.sub || '')}"></div>` : ''}
+    ${pg.layout !== 'cover' && pg.layout !== 'back' ? `<div><label for="pl">Layout</label><select id="pl" data-pf="layout">${Object.entries(LAYOUTS).map(([k, v]) => `<option value="${k}" ${pg.layout === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>` : ''}
+    <div style="border-top:1px solid var(--line);padding-top:16px" class="stack">
+      <h3 style="font-size:14px;font-weight:600">Picture</h3>
+      ${pgBusy(pg) ? `<div class="busy" style="padding:10px"><div class="spin"></div>${drawing.has(pg.id) ? 'Drawing… about 45 seconds.' : 'A teammate is drawing this page…'}</div>` : `
+      <div><label for="pp">What the picture shows</label><textarea id="pp" data-pf="pic" rows="3">${esc(pg.pic)}</textarea></div>
+      <button class="line" data-act="draw">${pic(pg) ? 'Redraw this picture' : 'Draw this picture'}</button>
+      ${pic(pg) ? `<div><label for="fx">Fix something, keep the rest</label><input id="fx" placeholder="e.g. make Zaidy’s beard grey"><button style="margin-top:8px;width:100%" data-act="fix">Fix the picture</button></div>` : ''}`}
+      ${pg.takes.length > 1 ? `<div><label>Versions (${pg.takes.length})</label><div class="takes">${pg.takes.map((t, i) => `<button class="${i === pg.pick ? 'on' : ''}" data-take="${i}" aria-label="Version ${i + 1}"><img src="${esc(t)}" alt=""></button>`).join('')}</div></div>` : ''}
+      <div id="pgErr"></div>
+    </div>
+    ${pic(pg) ? `<button class="${pg.ok ? '' : 'go'}" data-act="ok">${pg.ok ? 'Un-approve this page' : '✓ Approve this page'}</button>` : ''}
+    <div class="note ${P.ok < P.n ? 'warn' : ''}" style="margin-top:auto">${P.ok} of ${P.n} pages approved.${P.ok === P.n ? ' Ready to print.' : ' Approve every page before printing.'}${P.ok === P.n ? ' <button class="small go" data-step="print" style="margin-left:6px">Print →</button>' : ''}</div>
+  </aside></div>`;
+}
+function printHTML(b){
+  const P = progress(b), left = b.pages.filter(p => !(p.ok && pic(p)));
+  return `<div class="wrap"><div class="two">
+    <section class="stack"><h1 class="serif lede">Print the book</h1>
+      <p class="hint" style="font-size:15px">A print-ready PDF at 300 dpi: ${b.pages.length} pages, one per sheet, cover first and back cover last.</p>
+      <div><label>Book size</label><div class="opts">${Object.entries(SIZES).map(([k, s]) => `<button class="opt ${b.size === k ? 'on' : ''}" data-size="${k}"><b>${s.name} · ${s.dim}</b><span>${s.note}</span></button>`).join('')}</div>
+        <p class="hint">Pictures are trimmed to fit the size. If one looks cut off after changing size, redraw that page.</p></div>
+      <label style="display:flex;gap:10px;align-items:center;font-size:15px;color:var(--ink)"><input type="checkbox" id="bleed" style="width:18px;height:18px" ${b.bleed ? 'checked' : ''}> Add 3 mm bleed on every edge (most printers ask for this)</label>
+      <div class="footer" style="justify-content:flex-start"><button class="go" data-act="pdf" style="height:52px;font-size:16px">Export print PDF</button></div>
+      <div id="pdfMsg"></div></section>
+    <section class="stack">${left.length ? `<div class="note warn"><b>${left.length} page${left.length > 1 ? 's' : ''} not approved yet.</b> You can still export a proof.<ul class="list">${left.map(p => `<li>${p.layout === 'cover' ? 'Cover' : p.layout === 'back' ? 'Back cover' : 'Page ' + storyNo(b, p)}: ${esc(p.title)}${pic(p) ? '' : ' (not drawn)'}</li>`).join('')}</ul></div>` : '<div class="note">Every page is approved. Ready to print.</div>'}
+      <div class="card"><h2 style="font-size:15px;font-weight:600">Pages</h2><div id="printThumbs" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px">${b.pages.map(p => `<img data-th="${esc(p.id)}" alt="" style="height:90px;border:1px solid var(--line)">`).join('')}</div></div></section>
+  </div></div>`;
+}
+
+/* ---------- drawing a page (the same code makes the screen preview and the print PDF) ---------- */
+const imgCache = new Map();
+const getImg = src => { if (!imgCache.has(src)) imgCache.set(src, new Promise(res => { const i = new Image(); i.onload = () => res(i); i.onerror = () => { imgCache.delete(src); res(null); }; i.src = src; })); return imgCache.get(src); };
+function boxes(b, pg){
+  const {w: W, h: H} = SIZES[b.size], m = Math.min(W, H) * .08;
+  if (pg.layout === 'cover' || pg.layout === 'over') return {full: true, pic: {x: 0, y: 0, w: W, h: H}};
+  if (pg.layout === 'back') { const d = Math.min(W, H) * .36; return {pic: {x: (W - d) / 2, y: H * .2, w: d, h: d, round: true}, text: {x: m * 1.5, y: H * .2 + d + m, w: W - 3 * m, h: H * .8 - d - 2 * m}}; }
+  if (pg.layout === 'top') { const th = H * .28; return {text: {x: m, y: m, w: W - 2 * m, h: th - m * .5}, pic: {x: m, y: th + m * .3, w: W - 2 * m, h: H - th - m * 1.6}}; }
+  const ph = H * .64 - m; return {pic: {x: m, y: m, w: W - 2 * m, h: ph}, text: {x: m, y: m + ph + m * .6, w: W - 2 * m, h: H - ph - m * 2.8}};
+}
+function aspectFor(b, pg){ const {pic: p} = boxes(b, pg), r = p.w / p.h;
+  return [['1:1', 1], ['4:3', 4 / 3], ['3:4', .75], ['3:2', 1.5], ['2:3', 2 / 3], ['16:9', 16 / 9]].sort((a, c) => Math.abs(Math.log(a[1] / r)) - Math.abs(Math.log(c[1] / r)))[0][0]; }
+function wrap(x, text, maxW){ const out = [];
+  for (const para of String(text).split('\n')){ let line = ''; for (const w of para.split(/\s+/).filter(Boolean)){ const t = line ? line + ' ' + w : w; if (x.measureText(t).width > maxW && line){ out.push(line); line = w; } else line = t; } out.push(line); }
+  return out; }
+function fitText(x, text, box, start, weight = 500, family = "'Playfair Display', Georgia, serif"){
+  let size = start, lines;
+  for (;;){ x.font = `${weight} ${size}px ${family}`; lines = wrap(x, text, box.w); if (lines.length * size * 1.42 <= box.h || size < start * .45) break; size *= .94; }
+  return {size, lines};
+}
+function cover(x, im, r, bleed){ const bx = r.x - bleed, by = r.y - bleed, bw = r.w + 2 * bleed, bh = r.h + 2 * bleed, k = Math.max(bw / im.naturalWidth, bh / im.naturalHeight);
+  const sw = bw / k, sh = bh / k; x.drawImage(im, (im.naturalWidth - sw) / 2, (im.naturalHeight - sh) / 2, sw, sh, bx, by, bw, bh); }
+function rrect(x, X, Y, w, h, r){ x.beginPath(); x.moveTo(X + r, Y); x.arcTo(X + w, Y, X + w, Y + h, r); x.arcTo(X + w, Y + h, X, Y + h, r); x.arcTo(X, Y + h, X, Y, r); x.arcTo(X, Y, X + w, Y, r); x.closePath(); }
+async function renderPage(b, pg, pxPerMm, bleed = 0){
+  const {w: W, h: H} = SIZES[b.size], c = document.createElement('canvas');
+  c.width = Math.round((W + 2 * bleed) * pxPerMm); c.height = Math.round((H + 2 * bleed) * pxPerMm);
+  const x = c.getContext('2d'); x.scale(pxPerMm, pxPerMm); x.translate(bleed, bleed);
+  x.fillStyle = pg.layout === 'back' ? '#FAF7F2' : '#FFFFFF'; x.fillRect(-bleed, -bleed, W + 2 * bleed, H + 2 * bleed);
+  const bx = boxes(b, pg), src = pic(pg), im = src ? await getImg(src) : null, U = Math.min(W, H);
+  x.save();
+  if (bx.pic.round){ x.beginPath(); x.arc(bx.pic.x + bx.pic.w / 2, bx.pic.y + bx.pic.h / 2, bx.pic.w / 2, 0, Math.PI * 2); x.clip(); }
+  else if (!bx.full){ rrect(x, bx.pic.x, bx.pic.y, bx.pic.w, bx.pic.h, U * .012); x.clip(); }
+  if (im) cover(x, im, bx.pic, bx.full ? bleed : 0);
+  else { x.fillStyle = '#EFEBE6'; x.fillRect(bx.pic.x - (bx.full ? bleed : 0), bx.pic.y - (bx.full ? bleed : 0), bx.pic.w + (bx.full ? 2 * bleed : 0), bx.pic.h + (bx.full ? 2 * bleed : 0));
+    x.fillStyle = '#9A958C'; x.font = `500 ${U * .035}px Inter, sans-serif`; x.textAlign = 'center'; x.fillText('Picture not drawn yet', bx.pic.x + bx.pic.w / 2, bx.pic.y + bx.pic.h / 2); }
+  x.restore();
+  x.textAlign = 'center'; x.textBaseline = 'alphabetic';
+  if (pg.layout === 'cover'){
+    const title = fill(pg.text, b), sub = fill(pg.sub || '', b) + (b.hebName ? (pg.sub ? '  ·  ' : '') + b.hebName : '');
+    const bw = W * .82, inner = {w: bw - U * .1, h: U * .2}, t = fitText(x, title, inner, U * .1, 600);
+    const bh = t.lines.length * t.size * 1.25 + (sub ? U * .085 : 0) + U * .07, by = U * .06;
+    x.fillStyle = 'rgba(255,255,255,.93)'; rrect(x, (W - bw) / 2, by, bw, bh, U * .02); x.fill();
+    x.fillStyle = '#1C1C21'; x.font = `600 ${t.size}px 'Playfair Display', Georgia, serif`;
+    t.lines.forEach((l, i) => x.fillText(l, W / 2, by + U * .035 + t.size * (1 + i * 1.25) - t.size * .18));
+    if (sub){ x.fillStyle = '#5B2A4E'; x.font = `italic 500 ${U * .045}px 'Playfair Display', Georgia, serif`; x.fillText(sub, W / 2, by + bh - U * .045); }
+    return c;
+  }
+  const text = fill(pg.text, b);
+  if (pg.layout === 'over'){
+    const inner = {w: W * .78, h: H * .28}, t = fitText(x, text, inner, U * .05);
+    const bh = t.lines.length * t.size * 1.42 + U * .07, by = H - bh - U * .06;
+    x.fillStyle = 'rgba(255,255,255,.92)'; rrect(x, W * .07, by, W * .86, bh, U * .02); x.fill();
+    x.fillStyle = '#1C1C21'; t.lines.forEach((l, i) => x.fillText(l, W / 2, by + U * .035 + t.size * (1 + i * 1.42) - t.size * .3));
+  } else {
+    const box = bx.text, t = fitText(x, text, box, U * (pg.layout === 'back' ? .045 : .055));
+    const total = t.lines.length * t.size * 1.42, y0 = box.y + (box.h - total) / 2;
+    x.fillStyle = pg.layout === 'back' ? '#3F1C36' : '#1C1C21';
+    if (pg.layout === 'back') x.font = `italic 500 ${t.size}px 'Playfair Display', Georgia, serif`;
+    t.lines.forEach((l, i) => x.fillText(l, box.x + box.w / 2, y0 + t.size * (1 + i * 1.42) - t.size * .3));
+  }
+  const n = storyNo(b, pg);
+  if (n){ x.fillStyle = '#8C8792'; x.font = `500 ${U * .026}px Inter, sans-serif`; x.fillText(String(n), W / 2, H - U * .035); }
+  return c;
+}
+const thumbs = new Map();
+const thumbKey = (b, pg) => JSON.stringify([b.size, b.name, b.mom, b.dad, b.zaidy, b.bobby, b.date, b.hebName, pg.text, pg.sub, pg.layout, pic(pg)]);
+async function thumb(b, pg){ const k = thumbKey(b, pg); let t = thumbs.get(pg.id);
+  if (!t || t.k !== k){ t = {k, p: renderPage(b, pg, 150 / SIZES[b.size].h).then(c => c.toDataURL('image/jpeg', .85))}; thumbs.set(pg.id, t); }
+  return t.p; }
+async function fillThumbs(b){ for (const el of document.querySelectorAll('img[data-th]')){ const pg = b.pages.find(p => p.id === el.dataset.th); if (pg) thumb(b, pg).then(u => { el.src = u; }); } }
+let drawSeq = 0;
+async function drawEditor(b){
+  fillThumbs(b);
+  const box = $('#spread'); if (!box) return;
+  const s = spreads(b).find(s => s.some(p => p.id === selPage)) || [b.pages[0]], my = ++drawSeq;
+  const {w: W, h: H} = SIZES[b.size], availW = box.clientWidth / s.length - 4, availH = Math.max(380, window.innerHeight - 72 - 230);
+  const k = Math.min(availW / W, availH / H), dpr = Math.min(2, window.devicePixelRatio || 1);
+  const cs = await Promise.all(s.map(p => renderPage(b, p, k * dpr)));
+  if (my !== drawSeq) return;
+  box.innerHTML = '<div class="pgs"></div>';
+  cs.forEach((c, i) => { c.style.width = W * k + 'px'; c.style.height = H * k + 'px'; c.dataset.pg = s[i].id; if (s[i].id === selPage) c.classList.add('sel'); c.setAttribute('role', 'img'); c.setAttribute('aria-label', s[i].title); $('.pgs', box).appendChild(c); });
+}
+let redrawT = null;
+const redrawSoon = () => { clearTimeout(redrawT); redrawT = setTimeout(() => { const b = B(); if (b && step === 'pages') drawEditor(b); }, 350); };
+window.addEventListener('resize', redrawSoon);
+
+/* ---------- the AI ---------- */
+async function gen(text, refs, aspect, kind){
+  if (!srv.ready) throw new Error('No AI key on the server yet. Add OPENAI_API_KEY (or GEMINI_API_KEY) in Railway → Variables.');
+  return (await api('POST', '/api/comic/ai/image', {text, refs, aspect, kind, quality: kind === 'Book look' ? 'high' : 'medium'})).url;
+}
+const busyFlag = (id, on) => api('POST', '/api/comic/busy', {id, on, by: SID}).catch(() => {});
+async function drawSheet(id){
+  const b = docs.get(id).local, L = b.look, notes = (L.notes || '').trim();
+  let text = `Create a CHARACTER SHEET for a personalised children's book about a 3-year-old Jewish boy called "${b.name}", drawn in this style: ${ART[b.style].text}.
+On a plain white background show him FOUR times side by side, each full body except the last:
+1) BEFORE: front view before his first haircut, with long, uncut hair and no kippah.
+2) AFTER: front view after his upsherin: short neat haircut with exactly one peyah (side lock) in front of each ear, and ${L.always || 'a black kippah, white tzitzis with the strings showing, white shirt and dark trousers'}.
+3) SIDE: the AFTER look from the side, showing one peyah in front of the ear.
+4) FACE: large face close-up of the AFTER look.
+He must be clearly recognisable as the real child in the reference photos: same face shape, eyes, nose, mouth, hair colour and texture, skin tone and build, translated into the style. Keep his clothes identical in views 2-4. A friendly, natural three-year-old with child proportions.
+Small labels under each view: BEFORE, AFTER, SIDE, FACE. No other text.`;
+  if (L.never) text += `\nNever draw: ${L.never}.`;
+  const refs = b.photos.slice(0, 6).map((p, i) => ({label: `Reference photo ${i + 1} of the real child ${b.name}`, data: p.src}));
+  if (notes && L.draft){ text += `\nThe last attempt is attached as the final image. Keep everything about it the same EXCEPT: ${notes}`; refs.push({label: 'Previous character sheet attempt', data: L.draft}); }
+  else if (notes) text += `\nAlso: ${notes}`;
+  sheetBusy.add(id); busyFlag('ob-sheet-' + id, true); render();
+  try { const url = await gen(text, refs, '16:9', 'Book look'); change(d => { d.look.draft = url; d.look.notes = ''; }, id); }
+  catch (err){ toast(err.message); setTimeout(() => { const e = $('#lookErr'); if (e) e.innerHTML = `<div class="err">${esc(err.message)}</div>`; }, 0); }
+  finally { sheetBusy.delete(id); busyFlag('ob-sheet-' + id, false); render(); }
+}
+function pagePrompt(b, pg){
+  let t = `Draw one full-colour illustration for a page of a personalised children's book, in this style: ${ART[b.style].text}.
+SCENE: ${fill(pg.pic, b)}
+THE BOY: ${b.name}, a 3-year-old Jewish boy. He must look EXACTLY like the approved character sheet (image 1): same face, eyes, hair colour, skin tone and build. In this picture he has ${pg.look}.`;
+  if (b.look.always && !/pyjamas|no kippah/.test(pg.look)) t += ` When dressed, he wears ${b.look.always}.`;
+  if (b.look.never) t += ` Never draw on him: ${b.look.never}.`;
+  t += `\nHAIR CHECK: copy his hair exactly from the matching view of his sheet (BEFORE = long hair, AFTER = short hair with exactly one peyah in front of each ear). Never add an extra side lock or curl. Every person has one head, two arms, two hands with five fingers each, and two legs.`;
+  const who = (pg.who || []).map(r => { const [name, rel] = WHO[r](b), f = b.family.find(x => x.role === r && x.photos.length);
+    return f ? `${rel} (${name}): draw recognisably as the person in the attached photo labelled ${name}` : `${rel} (${name}): a warm, friendly adult`; });
+  if (who.length) t += `\nALSO IN THE PICTURE: ${who.join('; ')}. Adults are drawn at adult size, the boy at a three-year-old's size.`;
+  if (b.familyNotes) t += `\nHow the family looks: ${b.familyNotes}`;
+  t += `\n${DRESS}\nWarm, gentle and joyful. No words, captions, speech bubbles or signatures in the picture${/Alef-Beis/.test(pg.pic) ? ' (except the Hebrew letters the scene asks for)' : ''}.
+COMPOSITION: keep the important part in the middle with some space around it; the picture will be trimmed to a ${aspectFor(b, pg)} box${pg.layout === 'over' ? ' and the bottom quarter will be covered by a text band, so keep faces out of the bottom quarter' : pg.layout === 'cover' ? ' and the top quarter will be covered by the title, so keep faces out of the top quarter' : ''}.`;
+  return t;
+}
+async function drawPage(id, pgId, fix){
+  const b = docs.get(id)?.local, pg = b?.pages.find(p => p.id === pgId); if (!pg || drawing.has(pgId)) return;
+  let text = pagePrompt(b, pg);
+  const refs = [{label: `Approved character sheet of ${b.name} (BEFORE, AFTER, SIDE, FACE)`, data: b.look.sheet}];
+  for (const r of pg.who || []){ const f = b.family.find(x => x.role === r && x.photos.length); if (f) refs.push({label: `Photo of ${WHO[r](b)[0]}, ${WHO[r](b)[1]}`, data: f.photos[0]}); }
+  if (fix){ text += `\nThe previous picture for this page is attached as the last image. Keep it EXACTLY the same, same people, poses, colours and composition, EXCEPT this change: ${fix}`; refs.push({label: 'The previous picture to change', data: pic(pg)}); }
+  drawing.set(pgId, Date.now()); busyFlag('ob-' + pgId, true); softRender();
+  try {
+    const url = await gen(text, refs, aspectFor(b, pg), 'Book page');
+    change(d => { const p = d.pages.find(x => x.id === pgId); if (!p) return; p.takes.push(url); p.pick = p.takes.length - 1; p.ok = false; }, id);
+  } catch (err){ toast(`${pg.title}: ${err.message}`); }
+  finally { drawing.delete(pgId); busyFlag('ob-' + pgId, false); softRender(); }
+}
+async function drawAll(id){
+  const b = docs.get(id).local, list = b.pages.filter(p => !pic(p) && !pgBusy(p)).map(p => p.id);
+  const worker = async () => { while (list.length){ await drawPage(id, list.shift()); } };
+  await Promise.all([worker(), worker(), worker()]);
+}
+
+/* ---------- print ---------- */
+// a PDF made right here in the page: one full-page JPEG picture per sheet, with a trim box for the printer when there's bleed
+function jpegPdf(pages, wPt, hPt, bleedPt){
+  const enc = new TextEncoder(), parts = [], offs = []; let len = 0;
+  const push = v => { const b = typeof v === 'string' ? enc.encode(v) : v; parts.push(b); len += b.length; };
+  const obj = (n, body) => { offs[n] = len; push(`${n} 0 obj\n`); body(); push('\nendobj\n'); };
+  const N = pages.length, f = v => v.toFixed(2);
+  push('%PDF-1.4\n%âãÏÓ\n');
+  obj(1, () => push('<< /Type /Catalog /Pages 2 0 R >>'));
+  obj(2, () => push(`<< /Type /Pages /Count ${N} /Kids [${pages.map((_, i) => `${3 + 3 * i} 0 R`).join(' ')}] >>`));
+  pages.forEach((p, i) => { const P = 3 + 3 * i;
+    const trim = bleedPt ? ` /TrimBox [${f(bleedPt)} ${f(bleedPt)} ${f(wPt - bleedPt)} ${f(hPt - bleedPt)}] /BleedBox [0 0 ${f(wPt)} ${f(hPt)}]` : '';
+    obj(P, () => push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${f(wPt)} ${f(hPt)}]${trim} /Resources << /XObject << /Im${i} ${P + 2} 0 R >> >> /Contents ${P + 1} 0 R >>`));
+    const cs = `q ${f(wPt)} 0 0 ${f(hPt)} 0 0 cm /Im${i} Do Q`;
+    obj(P + 1, () => push(`<< /Length ${cs.length} >>\nstream\n${cs}\nendstream`));
+    obj(P + 2, () => { push(`<< /Type /XObject /Subtype /Image /Width ${p.w} /Height ${p.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${p.bytes.length} >>\nstream\n`); push(p.bytes); push('\nendstream'); });
+  });
+  const xref = len, total = 3 + 3 * N;
+  let x = `xref\n0 ${total}\n0000000000 65535 f \n`; for (let n = 1; n < total; n++) x += String(offs[n]).padStart(10, '0') + ' 00000 n \n';
+  push(x + `trailer\n<< /Size ${total} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+  return new Blob(parts, {type: 'application/pdf'});
+}
+async function exportPdf(b){
+  const msg = $('#pdfMsg'), say = h => { if (msg) msg.innerHTML = h; };
+  const S = SIZES[b.size], bl = b.bleed ? 3 : 0, pt = 72 / 25.4, ppm = 300 / 25.4, name = (fill('{name}', b) + '-' + b.template).replace(/[^\w-]+/g, '-');
+  await document.fonts.ready;
+  const pages = [];
+  for (let i = 0; i < b.pages.length; i++){
+    say(`<p class="hint">Preparing page ${i + 1} of ${b.pages.length}…</p>`);
+    const c = await renderPage(b, b.pages[i], ppm, bl);
+    const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', .92));
+    pages.push({w: c.width, h: c.height, bytes: new Uint8Array(await blob.arrayBuffer())});
+  }
+  const pdf = jpegPdf(pages, (S.w + 2 * bl) * pt, (S.h + 2 * bl) * pt, bl * pt), a = document.createElement('a');
+  a.href = URL.createObjectURL(pdf); a.download = name + '.pdf'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  say(`<div class="note">PDF saved: ${pages.length} pages, ${S.dim}${bl ? ' plus 3 mm bleed' : ''}, 300 dpi (${(pdf.size / 1048576).toFixed(1)} MB).</div>`);
+}
+
+/* ---------- clicks and typing ---------- */
+let addFor = null;
+document.addEventListener('click', async e => {
+  const t = e.target.closest('button, canvas[data-pg]'); if (!t || !$('#app').contains(t)) return;
+  const d = t.dataset, b = B();
+  if (d.new){ const nb = newBook(d.new); track(nb); docs.get(nb.id).base = null; curId = nb.id; step = 'child'; queue(nb.id, 0); render(); return; }
+  if (d.open){ curId = d.open; const ob = B(); step = !ob.name || !ob.photos.length ? 'child' : !ob.look.sheet ? 'look' : progress(ob).ok === ob.pages.length ? 'print' : 'pages'; selPage = null; render(); scrollTo(0, 0); return; }
+  if (d.del){ const db = docs.get(d.del)?.local; if (!confirm(`Delete ${fill('{name}', db)}’s book? This cannot be undone.`)) return;
+    try { await api('DELETE', `/api/comic/doc/obooks/${d.del}?by=${SID}`); docs.delete(d.del); render(); } catch (err){ toast(err.message); } return; }
+  if (d.act === 'home'){ for (const id of docs.keys()) flush(id); curId = null; render(); return; }
+  if (!b) return;
+  if (d.step){ step = d.step; render(); scrollTo(0, 0); return; }
+  if (d.parents != null){ const i = +d.parents; change(x => { if (i >= 0){ [x.mom, x.dad] = PARENTS[i]; } else if (PARENTS.some(([m, f]) => m === x.mom && f === x.dad)){ x.mom = ''; x.dad = ''; } }); render(); if (i < 0) $('#f-mom')?.focus(); return; }
+  if (d.size){ change(x => { x.size = d.size; }); render(); return; }
+  if (d.style){ change(x => { x.style = d.style; }); render(); return; }
+  if (d.add){ addFor = d.add; $('#files').multiple = d.add === 'child'; $('#files').click(); return; }
+  if (d.delphoto){ change(x => { x.photos = x.photos.filter(p => p.id !== d.delphoto); }); render(); return; }
+  if (d.delfam){ change(x => { x.family = x.family.filter(f => f.id !== d.delfam); }); render(); return; }
+  if (d.act === 'sheet') return drawSheet(b.id);
+  if (d.act === 'approve'){ change(x => { x.look.sheet = x.look.draft; }); step = 'pages'; render(); return; }
+  if (d.act === 'unlock'){ change(x => { x.look.draft = x.look.sheet; delete x.look.sheet; }); render(); return; }
+  if (d.pg){ selPage = d.pg; render(); return; }
+  if (d.act === 'draw') return drawPage(b.id, selPage);
+  if (d.act === 'fix'){ const v = $('#fx')?.value.trim(); if (!v){ $('#fx')?.focus(); return; } return drawPage(b.id, selPage, v); }
+  if (d.act === 'drawall') return drawAll(b.id);
+  if (d.take != null){ change(x => { const p = x.pages.find(p => p.id === selPage); p.pick = +d.take; p.ok = false; }); render(); return; }
+  if (d.act === 'ok'){ change(x => { const p = x.pages.find(p => p.id === selPage); p.ok = !p.ok; }); render(); return; }
+  if (d.act === 'pdf'){ t.disabled = true; try { await exportPdf(b); } catch (err){ $('#pdfMsg').innerHTML = `<div class="err">${esc(err.message)}</div>`; } t.disabled = false; return; }
+});
+document.addEventListener('input', e => {
+  const el = e.target, b = B(); if (!b) return;
+  if (el.dataset.f){ const path = el.dataset.f.split('.'); change(x => { let o = x; for (const k of path.slice(0, -1)) o = o[k]; o[path[path.length - 1]] = el.value; });
+    if (el.dataset.f === 'name'){ const h = $('.brand'); if (h) h.textContent = (el.value || 'Yossi') + '’s ' + TEMPLATES[b.template].name; const nx = $('[data-step="look"].go'); if (nx) nx.disabled = !(el.value && b.photos.length); } }
+  if (el.dataset.pf){ change(x => { const p = x.pages.find(p => p.id === selPage); p[el.dataset.pf] = el.value; });
+    if (el.dataset.pf === 'layout') render(); else redrawSoon(); }
+});
+document.addEventListener('change', e => {
+  const el = e.target;
+  if (el.dataset.famrole) change(x => { const f = x.family.find(f => f.id === el.dataset.famrole); if (f) f.role = el.value; });
+  if (el.id === 'bleed') change(x => { x.bleed = el.checked; });
+});
+$('#files').onchange = async e => {
+  const files = [...e.target.files]; e.target.value = ''; const id = curId, kind = addFor; if (!files.length || !id) return;
+  toast(files.length > 1 ? `Uploading ${files.length} photos…` : 'Uploading…');
+  for (const f of files){
+    try { const src = await uploadPhoto(f);
+      change(x => { if (kind === 'child') x.photos.push({id: uid(), src});
+        else { const used = new Set(x.family.map(f => f.role)), role = Object.keys(WHO).find(r => !used.has(r)) || 'zaidy'; x.family.push({id: uid(), role, photos: [src]}); } }, id);
+    } catch (err){ toast(err.message); }
+  }
+  softRender();
+};
+
+/* ---------- start ---------- */
+function showLogin(msg){ $('#login').hidden = false; $('#loginErr').innerHTML = msg ? `<div class="err">${esc(msg)}</div>` : ''; setTimeout(() => $('#pw').focus(), 50); }
+$('#loginForm').onsubmit = async e => {
+  e.preventDefault(); $('#loginBtn').disabled = true;
+  try { await api('POST', '/api/comic/login', {password: $('#pw').value}); $('#pw').value = ''; $('#login').hidden = true; await start(); }
+  catch (err){ $('#loginErr').innerHTML = `<div class="err">${esc(err.message)}</div>`; }
+  $('#loginBtn').disabled = false;
+};
+let started = false;
+async function start(){
+  srv = await api('GET', '/api/comic/status');
+  if (!srv.loggedIn) return showLogin(srv.passwordSet ? '' : 'No password is set yet. Add COMIC_PASSWORD in Railway → Variables.');
+  await loadAll(); render();
+  if (!started){ started = true; setInterval(poll, 4000); document.fonts?.ready.then(() => { if (step === 'pages') redrawSoon(); }); }
+}
+window.addEventListener('beforeunload', e => { for (const [id, x] of docs) if (x.saving || (x.base && SYNC.diff(x.base, x.local).length) || !x.base){ flush(id); e.preventDefault(); } });
+window.__ob = {docs, get cur(){ return B(); }, renderPage, pagePrompt, drawEditor};
+start().catch(err => { document.body.insertAdjacentHTML('beforeend', `<div class="wrap"><div class="err">${esc(err.message)}</div></div>`); });
+</script>
+</body>
+</html>

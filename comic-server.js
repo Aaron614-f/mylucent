@@ -29,7 +29,7 @@ const crypto = require('crypto');
 module.exports = function mountComicStudio(app, { express, dataDir }) {
   const ROOT = path.join(dataDir, 'comic');
   const IMG_DIR = path.join(ROOT, 'img');
-  const STORES = ['chars', 'places', 'pages', 'meta'];
+  const STORES = ['chars', 'places', 'pages', 'meta', 'obooks'];   // obooks = Occasion Books
   fs.mkdirSync(IMG_DIR, { recursive: true });
   STORES.forEach((s) => fs.mkdirSync(path.join(ROOT, s), { recursive: true }));
 
@@ -109,6 +109,8 @@ module.exports = function mountComicStudio(app, { express, dataDir }) {
 
   // Nice address: mylucent.co/comic
   app.get(['/comic', '/comic/'], (req, res) => res.sendFile(path.join(__dirname, 'comic-studio.html')));
+  // Occasion Books (team only, same login): mylucent.co/comic/books
+  app.get(['/comic/books', '/comic/books/'], (req, res) => res.sendFile(path.join(__dirname, 'occasion-books.html')));
 
   // ---------- pictures on the volume ----------
   const IMG_RE = /^data:image\/(png|jpeg|jpg|webp|gif);base64,([A-Za-z0-9+/=]+)$/;
@@ -165,7 +167,9 @@ module.exports = function mountComicStudio(app, { express, dataDir }) {
   function docFile(store, id) { return path.join(ROOT, store, id + '.json'); }
   app.get('/api/comic/all', needLogin, (req, res) => {
     const out = {};
-    for (const s of STORES) {
+    // Comic Studio asks for its own stores; Occasion Books asks with ?stores=obooks
+    const want = req.query.stores ? String(req.query.stores).split(',').filter((s) => STORES.includes(s)) : STORES.filter((s) => s !== 'obooks');
+    for (const s of want) {
       out[s] = [];
       for (const f of fs.readdirSync(path.join(ROOT, s))) {
         if (!f.endsWith('.json')) continue;
