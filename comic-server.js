@@ -111,6 +111,8 @@ module.exports = function mountComicStudio(app, { express, dataDir }) {
   app.get(['/comic', '/comic/'], (req, res) => res.sendFile(path.join(__dirname, 'comic-studio.html')));
   // Occasion Books (team only, same login): mylucent.co/comic/books
   app.get(['/comic/books', '/comic/books/'], (req, res) => res.sendFile(path.join(__dirname, 'occasion-books.html')));
+  // Cut-out & Place (team only for the AI part, same login): mylucent.co/cutout
+  app.get(['/cutout', '/cutout/'], (req, res) => res.sendFile(path.join(__dirname, 'cutout.html')));
 
   // ---------- pictures on the volume ----------
   const IMG_RE = /^data:image\/(png|jpeg|jpg|webp|gif);base64,([A-Za-z0-9+/=]+)$/;
@@ -405,6 +407,7 @@ module.exports = function mountComicStudio(app, { express, dataDir }) {
             fd.append('prompt', text + '\n\nThe attached images, in order: ' + refs.map((x, i) => `image ${i + 1} = ${x.label}`).join('; '));
             fd.append('size', size); fd.append('n', '1');
             if (quality) fd.append('quality', quality);
+            if (fid) fd.append('input_fidelity', 'high');   // keep the given picture (a real face) as close as possible
             if (clear) { fd.append('background', 'transparent'); fd.append('output_format', 'png'); }
             return fetch('https://api.openai.com/v1/images/edits', { method: 'POST', headers: { Authorization: 'Bearer ' + env('OPENAI_API_KEY') }, body: fd });
           }
@@ -412,10 +415,12 @@ module.exports = function mountComicStudio(app, { express, dataDir }) {
             body: JSON.stringify(Object.assign({ model: imageModel(), prompt: text, size, n: 1 }, quality ? { quality } : {}, clear ? { background: 'transparent', output_format: 'png' } : {})) });
         };
         const clear = !!req.body.transparent;
+        let fid = req.body.fidelity === 'high';
         const quality = ['low', 'medium', 'high', 'auto'].includes(req.body.quality) ? req.body.quality : '';
         r = await send(clear);
         let j = await readJson(r);
         if (clear && !r.ok && /background|transparen|output_format/i.test(JSON.stringify(j))) { r = await send(false); j = await readJson(r); }
+        if (fid && !r.ok && /input_fidelity/i.test(JSON.stringify(j))) { fid = false; r = await send(clear); j = await readJson(r); }
         if (!r.ok) return res.status(502).json({ error: (j.error && j.error.message) || 'OpenAI returned error ' + r.status });
         const d = j.data && j.data[0];
         if (!d || !d.b64_json) return res.status(502).json({ error: 'No image came back. Try rewording.' });
