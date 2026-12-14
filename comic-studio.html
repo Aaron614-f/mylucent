@@ -95,6 +95,12 @@ textarea{resize:vertical;min-height:90px}
 .pthumb .no{font:800 13px 'Nunito Sans',sans-serif;padding:1px 8px;border-radius:999px;color:var(--ink)}
 .pthumb.on .no{background:var(--ink);color:var(--bg)}
 .pthumb.drop .mini{outline:3px dashed #2e6fe8;outline-offset:3px}
+.pthumb .tick{position:absolute;top:-7px;right:-7px;width:24px;height:24px;border-radius:50%;background:#1f8a4c;color:#fff;border:2px solid #fff;display:grid;place-items:center;font:900 14px 'Nunito Sans',sans-serif;box-shadow:1px 1px 0 var(--line);pointer-events:none}
+.pthumb.isdone .mini{border-color:#1f8a4c}
+.pthumb.on.isdone .mini{border-color:#e8352e}
+.donecount{flex:none;font:800 13px 'Nunito Sans',sans-serif;color:var(--ink);padding:4px 10px;border-radius:999px;background:#e6f4ec;margin-left:4px;white-space:nowrap}
+#pageDone{min-height:34px;height:34px;padding:0 12px;font:800 13px 'Nunito Sans',sans-serif;white-space:nowrap}
+#pageDone.yes{background:#1f8a4c;color:#fff;border-color:#141414}
 .pgwrap{position:relative;flex:none}
 .pgdel{position:absolute;top:-8px;right:-8px;z-index:2;min-height:0;width:24px;height:24px;padding:0;border-radius:999px;background:#fff;font:800 15px/1 'Nunito Sans',sans-serif;box-shadow:2px 2px 0 var(--line);opacity:0;transition:opacity .12s}
 .pgwrap:hover .pgdel,.pgdel:focus-visible,.pgdel.sure{opacity:1}
@@ -244,8 +250,9 @@ body>.toast{position:fixed;left:16px;right:16px;bottom:16px;margin:0;border-radi
 .bta:focus,.bta:focus-visible{outline:none!important}
 .hdl{position:absolute;width:14px;height:14px;background:#fff;border:3px solid var(--blue);z-index:3}
 .tip{position:absolute;width:22px;height:22px;transform:translate(-50%,-50%);border-radius:50%;background:var(--red);border:4px solid #fff;box-shadow:0 0 0 2px #141414;cursor:grab;z-index:3}
-.qbar{position:absolute;display:flex;gap:6px;padding:5px;background:#141414;border-radius:8px;z-index:4;white-space:nowrap}
-.qbar button,.qbar select{min-height:40px;height:40px;border:2px solid #141414;border-radius:6px;background:#fff;color:#141414;font:800 14px "Nunito Sans",sans-serif;padding:0 8px;box-shadow:none;width:auto}
+.qbar{position:absolute;display:flex;gap:3px;padding:3px;background:#141414;border-radius:7px;z-index:4;white-space:nowrap}
+.qbar button,.qbar select{min-height:26px;height:26px;border:0;border-radius:5px;background:#fff;color:#141414;font:800 12px "Nunito Sans",sans-serif;padding:0 6px;box-shadow:none;width:auto;line-height:1}
+.qbar select{max-width:96px;padding:0 2px}
 .edside{display:grid;gap:12px;align-content:start}
 .tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;max-height:62vh;overflow-y:auto;padding:2px 6px 6px 2px}
 .tiles button{flex-direction:column;gap:2px;height:auto;min-height:72px;padding:6px 4px;cursor:grab;box-shadow:2px 2px 0 var(--line);background:#fffaf0;color:#141414}
@@ -317,6 +324,7 @@ body>.toast{position:fixed;left:16px;right:16px;bottom:16px;margin:0;border-radi
         <button type="button" class="tool" id="openGallery"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="8" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/></svg>All pictures</button>
         <span class="grow"></span>
         <span id="pageTitle" class="pgtitle">Page 1</span>
+        <button type="button" id="pageDone" aria-pressed="false" title="Tick this page when it's finished">Mark finished</button>
         <button type="button" class="tool icon" id="edUndo" aria-label="Undo (Ctrl+Z)" title="Undo (Ctrl+Z)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg></button>
         <button type="button" class="tool icon" id="edRedo" aria-label="Redo (Ctrl+Y)" title="Redo (Ctrl+Y)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 14l5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/></svg></button>
         <div class="menu"><button type="button" class="tool small" id="writeMenu" aria-haspopup="true" aria-expanded="false">Writing help ▾</button>
@@ -1694,7 +1702,8 @@ function bGeo(b){
   const K0 = T.K || [1.36,34,1.38,30], f = T.K ? [.55, .35] : [.4, .2], K = [1 + (K0[0] - 1) * f[0], K0[1] * f[1], 1 + (K0[2] - 1) * f[0], K0[3] * f[1]], lh = Math.round(fs * 1.12);
   // a bubble you've resized keeps your width and height; the words re-flow inside it at the same size
   const boxW = b.bw ? Math.max(30, (b.bw - K[1]) / K[0] - 8) : 0;
-  const m = wrapText(b.text, font, boxW || b.tw || (T.big > 2 ? 320 : 190));
+  const txt = ed.editing === b.id ? b.text : String(b.text || '').replace(/\s+$/, '');      // a stray Enter or space at the end doesn't add an empty line
+  const m = wrapText(txt, font, boxW || b.tw || (T.big > 2 ? 320 : 190));
   const taW = Math.ceil(Math.max(m.width, boxW)) + 8, taH = m.lines.length * lh + 2;
   const w = Math.round(taW*K[0] + K[1]), h = Math.max(Math.round(taH*K[2] + K[3]), b.bh || 0);
   return {font, fs, lh, lines: m.lines, taW, taH, w, h, kx: K[0], px: K[1], minH: Math.round(taH*K[2] + K[3]),
@@ -1829,9 +1838,12 @@ function edPt(e){ const r = $('#edPage').getBoundingClientRect(); return [(e.cli
 const panelAt = p => page().panels.find(x => G.inside(x.pts, p));
 
 function renderPages(){
-  $('#pages').innerHTML = pages.map((p, i) => `<div class="pgwrap"><button type="button" class="pthumb${i === cur ? ' on' : ''}" data-pg="${i}" draggable="true" aria-label="Page ${i+1}"${i === cur ? ' aria-current="page"' : ''}>
-      <span class="mini">${thumbs.get(p.id)?.url ? `<img src="${thumbs.get(p.id).url}" alt="">` : ''}</span><span class="no">${p.kind === 'cover' ? 'Cover' : i+1}</span></button>${pages.length > 1 ? `<button type="button" class="pgdel" data-pgdel="${i}" aria-label="Delete page ${i+1}" title="Delete page ${i+1}">×</button>` : ''}</div>`).join('')
-    + `<button type="button" class="addpg" id="addPage" aria-label="Add a page">+<br>Page</button>`;
+  $('#pages').innerHTML = pages.map((p, i) => `<div class="pgwrap"><button type="button" class="pthumb${i === cur ? ' on' : ''}${p.done ? ' isdone' : ''}" data-pg="${i}" draggable="true" aria-label="${p.kind === 'cover' ? 'Cover' : 'Page ' + (i+1)}${p.done ? ', finished' : ''}"${i === cur ? ' aria-current="page"' : ''}>
+      ${p.done ? '<span class="tick" aria-hidden="true">✓</span>' : ''}<span class="mini">${thumbs.get(p.id)?.url ? `<img src="${thumbs.get(p.id).url}" alt="">` : ''}</span><span class="no">${p.kind === 'cover' ? 'Cover' : i+1}</span></button>${pages.length > 1 ? `<button type="button" class="pgdel" data-pgdel="${i}" aria-label="Delete page ${i+1}" title="Delete page ${i+1}">×</button>` : ''}</div>`).join('')
+    + `<button type="button" class="addpg" id="addPage" aria-label="Add a page">+<br>Page</button>`
+    + `<span class="donecount" title="Pages ticked as finished">✓ ${pages.filter(p => p.done).length} of ${pages.length} finished</span>`;
+  const dn = $('#pageDone'), isDone = !!page().done; dn.classList.toggle('yes', isDone); dn.setAttribute('aria-pressed', isDone); dn.textContent = isDone ? '✓ Finished' : 'Mark finished';
+  dn.title = isDone ? 'Finished. Click to mark it as still needing work.' : 'Tick this page when it’s finished';
   $('#pageTitle').textContent = page().kind === 'cover' ? 'Cover' : `Page ${cur+1} of ${pages.length}`;
   $('#delPage').disabled = pages.length < 2;
   if (ed.pageId !== page().id){ ed.pageId = page().id; ed.past = []; ed.future = []; ed.sel = ed.editing = ed.panelSel = ed.laySel = null; $('#edText').innerHTML = ''; }
@@ -1955,7 +1967,7 @@ function renderBubbles(){
     const {ops, g, hasTip} = bubbleOps(b); seen.add(String(b.id));
     svg += ops.map(opSVG).join('');
     let el = $('#edText').querySelector(`[data-b="${CSS.escape(String(b.id))}"]`);
-    if (!el){ el = document.createElement('div'); el.className = 'bub'; el.dataset.b = b.id; el.innerHTML = `<textarea class="bta" aria-label="Bubble text" spellcheck="false" id="bta-${esc(b.id)}"></textarea>`; $('#edText').append(el); }
+    if (!el){ el = document.createElement('div'); el.className = 'bub'; el.dataset.b = b.id; el.innerHTML = `<textarea class="bta" aria-label="Bubble text" spellcheck="true" autocorrect="on" id="bta-${esc(b.id)}"></textarea>`; $('#edText').append(el); }
     const ta = el.firstElementChild, sel = ed.sel === b.id;
     Object.assign(el.style, {left: (b.x - g.w/2) + 'px', top: (b.y - g.h/2) + 'px', width: g.w + 'px', height: g.h + 'px', pointerEvents: 'auto', cursor: ed.editing === b.id ? 'text' : 'move', outline: sel && bt ? '2px dashed #2e6fe8' : 'none'});
     if (document.activeElement !== ta || ta.value !== b.text) { if (ta.value !== b.text) ta.value = b.text; }
@@ -1965,10 +1977,14 @@ function renderBubbles(){
       [['nw',L,T,'nwse'],['n',L+g.w/2,T,'ns'],['ne',L+g.w,T,'nesw'],['e',L+g.w,T+g.h/2,'ew'],['se',L+g.w,T+g.h,'nwse'],['s',L+g.w/2,T+g.h,'ns'],['sw',L,T+g.h,'nesw'],['w',L,T+g.h/2,'ew']]
         .forEach(([dir,x,y,c]) => { hd += `<span class="hdl" data-corner="${esc(b.id)}" data-dir="${dir}" title="Drag to resize" style="left:${x-8}px;top:${y-8}px;cursor:${c}-resize"></span>`; });
       if (hasTip) hd += `<span class="tip" data-tip="${esc(b.id)}" title="Drag to aim the tail" style="left:${b.tx}px;top:${b.ty}px"></span>`;
-      hd += `<div class="qbar" data-qbar="${esc(b.id)}" style="left:${Math.max(4, Math.min(PW-436, b.x-216))}px;top:${T - 58 >= 4 ? T - 58 : Math.min(PH - 56, T + g.h + 14)}px">
-        <select data-q="type" aria-label="Bubble type">${BUB_TYPES.map(([v,n]) => `<option value="${v}"${v===b.type?' selected':''}>${n}</option>`).join('')}</select>
-        <button type="button" data-q="smaller" aria-label="Smaller text">A−</button><button type="button" data-q="bigger" aria-label="Bigger text">A+</button>
-        <button type="button" data-q="ideas" aria-label="Suggest better lines for this bubble">Ideas</button><button type="button" data-q="front" aria-label="Bring to front">Front</button><button type="button" data-q="delete" aria-label="Delete bubble" style="color:#a3241e">Delete</button></div>`;
+      // a small toolbar on the side away from the tail, so it never covers where you're aiming; hidden while you drag
+      const QW = 238, QH = 32, tipBelow = hasTip && b.ty > b.y, above = T - QH - 10, below = T + g.h + 10;
+      let qy = tipBelow ? (above >= 2 ? above : below) : (below + QH <= PH - 2 ? below : above);
+      if (hasTip && Math.abs(b.ty - (qy + QH / 2)) < QH && Math.abs(b.tx - b.x) < QW / 2 + 12) qy = qy === above ? below : above;   // still in the way: other side
+      if (!ed.drag || !['tip', 'move', 'resize'].includes(ed.drag.kind)) hd += `<div class="qbar" data-qbar="${esc(b.id)}" style="left:${Math.max(2, Math.min(PW - QW - 2, b.x - QW / 2))}px;top:${Math.max(2, Math.min(PH - QH - 2, qy))}px">
+        <select data-q="type" aria-label="Bubble type" title="Bubble type">${BUB_TYPES.map(([v,n]) => `<option value="${v}"${v===b.type?' selected':''}>${n}</option>`).join('')}</select>
+        <button type="button" data-q="smaller" aria-label="Smaller text" title="Smaller text">A−</button><button type="button" data-q="bigger" aria-label="Bigger text" title="Bigger text">A+</button>
+        <button type="button" data-q="ideas" aria-label="Suggest better lines for this bubble" title="Ideas for better lines">Ideas</button><button type="button" data-q="front" aria-label="Bring to front" title="Bring to front">⤒</button><button type="button" data-q="delete" aria-label="Delete bubble" title="Delete bubble" style="color:#a3241e">✕</button></div>`;
     }
   });
   $('#edText').querySelectorAll('.bub').forEach(el => { if (!seen.has(el.dataset.b)) el.remove(); });
@@ -1977,6 +1993,9 @@ function renderBubbles(){
   $('#gBubbles').innerHTML = svg; $('#edHandles').innerHTML = hd;
   $('#edUndo').disabled = !ed.past.length; $('#edRedo').disabled = !ed.future.length;
 }
+// bubbles are measured with the comic fonts; if they weren't loaded yet the words were measured too wide (an empty line at the bottom), so measure again when they arrive
+if (document.fonts){ const again = () => { try { if (typeof page === 'function' && page()) { renderBubbles(); thumbsSoon && thumbsSoon(); } } catch {} };
+  document.fonts.addEventListener?.('loadingdone', again); Promise.all([document.fonts.load('700 20px "Comic Neue"'), document.fonts.load('20px Bangers')]).then(again, () => {}); }
 const iconCache = {};
 function allPictures(){
   const seen = new Set(), out = [];
@@ -2352,7 +2371,7 @@ function endDrag(){
   if (d.kind === 'move' && !d.moved){ ed.past.pop(); renderBubbles(); return; }
   if (d.kind === 'pan' && !d.moved){ ed.past.pop(); return; }
   if (d.kind === 'layer' && !d.moved){ ed.past.pop(); return; }   // a click just selects; a double-click opens the panel window
-  saveSoon(); renderSide();
+  saveSoon(); renderSide(); if (d.kind === 'tip' || d.kind === 'move' || d.kind === 'resize') renderBubbles();   // bring the toolbar back
 }
 stage.addEventListener('pointerup', endDrag); stage.addEventListener('pointercancel', endDrag);
 stage.addEventListener('dblclick', e => {
@@ -2490,6 +2509,8 @@ $('#galGrid').addEventListener('dragstart', e => { const b = e.target.closest('[
 /* page list */
 async function addPage(){ const p = newPage(); pages.push(p); cur = pages.length-1; await savePage(p); renderPages(); $('#pages').scrollLeft = $('#pages').scrollWidth; }
 async function reorder(){ pages.forEach((p,i) => p.order = i); for (const p of pages) await savePage(p); }
+$('#pageDone').onclick = () => { const pg = page(); pg.done = !pg.done; if (!pg.done) delete pg.done; saveSoon(); renderPages();
+  toast(pg.done ? (pg.kind === 'cover' ? 'Cover ticked as finished.' : `Page ${cur + 1} ticked as finished.`) : 'Marked as still needing work.'); };
 $('#delPage').onclick = async e => {
   const b = e.target; if (pages.length < 2) return;
   if (!b.dataset.sure){ b.dataset.sure = 1; b.textContent = 'Click again to delete'; setTimeout(() => { delete b.dataset.sure; b.textContent = 'Delete this page'; }, 3000); return; }
