@@ -310,6 +310,7 @@ body>.toast{position:fixed;left:16px;right:16px;bottom:16px;margin:0;border-radi
         <div class="maintools" role="toolbar" aria-label="Main tools">
         <button type="button" class="tool" data-tool="panels"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 17l-5-5-9 8"/></svg>Panels</button>
         <button type="button" class="tool" data-tool="slice"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.1 8.1L20 20M8.1 15.9L20 4"/></svg>Slice</button>
+        <button type="button" class="tool" data-tool="join" title="Join two panels into one"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5" width="8" height="14" rx="1.5"/><rect x="13.5" y="5" width="8" height="14" rx="1.5"/><path d="M8 12h8M13.5 9.5L16 12l-2.5 2.5"/></svg>Join</button>
         <button type="button" class="tool" data-tool="cast"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="7" r="3"/><circle cx="16" cy="8" r="2.5"/><path d="M2 21v-2a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v2"/><path d="M15 14h1.5a4.5 4.5 0 0 1 4.5 4.5V21"/></svg>Cast</button>
         <button type="button" class="tool" data-tool="bubbles"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v10H10l-5 4v-4H4z"/></svg>Bubbles</button>
         </div>
@@ -1533,6 +1534,61 @@ function cutPanels(panels, a, b, preview){
   });
   return out;
 }
+// joining two panels that touch along an edge: split each outline where the other's corners sit on it,
+// drop the edges they share, and walk what's left. Returns null if they don't share an edge.
+function unionPanels(A, B){
+  const near = (p, q) => Math.abs(p[0] - q[0]) < 1.5 && Math.abs(p[1] - q[1]) < 1.5;
+  const onSeg = (p, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy; if (L2 < 1) return false;
+    const t = ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2; if (t <= .001 || t >= .999) return false;
+    return Math.hypot(a[0] + dx * t - p[0], a[1] + dy * t - p[1]) < 1.5; };
+  const refine = (P, Q) => { const out = [];
+    P.forEach((a, i) => { const b = P[(i + 1) % P.length]; out.push(a);
+      const mids = Q.filter(q => onSeg(q, a, b) && !near(q, a) && !near(q, b)).sort((u, v) => Math.hypot(u[0] - a[0], u[1] - a[1]) - Math.hypot(v[0] - a[0], v[1] - a[1]));
+      mids.forEach(m => out.push([m[0], m[1]])); });
+    return out; };
+  // both outlines must run the same way round
+  let a = refine(A, B), b = refine(B, A);
+  if (Math.sign(G.area(a)) !== Math.sign(G.area(b))) b = b.slice().reverse();
+  const edges = []; [a, b].forEach(P => P.forEach((p, i) => edges.push([p, P[(i + 1) % P.length]])));
+  const keep = edges.filter(([p, q]) => !edges.some(([r, t]) => near(p, t) && near(q, r)));
+  if (keep.length === edges.length) return null;                 // no shared edge: they don't touch
+  // walk the remaining edges into one outline
+  const loop = [keep[0][0]], used = new Set([0]); let end = keep[0][1];
+  while (!near(end, loop[0])){
+    const i = keep.findIndex((e, k) => !used.has(k) && near(e[0], end)); if (i < 0) return null;
+    used.add(i); loop.push(keep[i][0]); end = keep[i][1];
+    if (loop.length > edges.length) return null;
+  }
+  if (used.size !== keep.length) return null;                     // they'd make two shapes or a hole
+  // tidy: drop corners that sit in a straight line
+  const out = loop.filter((p, i) => { const q = loop[(i - 1 + loop.length) % loop.length], r = loop[(i + 1) % loop.length];
+    return Math.abs((p[0] - q[0]) * (r[1] - q[1]) - (p[1] - q[1]) * (r[0] - q[0])) > 2 * Math.hypot(r[0] - q[0], r[1] - q[1]); });
+  return out.length >= 3 ? out : null;
+}
+// put pictures at the top of All pictures (the first one ends up first)
+function bumpPictures(srcs){
+  const list = [...new Set(srcs.filter(Boolean))]; if (!list.length) return;
+  for (const src of list.slice().reverse()){ picHistory = picHistory.filter(h => h.src !== src); picHistory.unshift({src, at: Date.now()}); }
+  put('meta', {id: 'history', items: picHistory});
+}
+const panelPictures = pn => [srcOf(pn), ...(pn.takes || [])].filter(Boolean);
+function joinPanels(pg, fromId, toId){
+  const A = pg.panels.find(x => x.id === fromId), B = pg.panels.find(x => x.id === toId); if (!A || !B) return;
+  const U = unionPanels(A.pts, B.pts);
+  if (!U){ toast('Those two panels don’t touch along an edge, so they can’t be joined.'); return; }
+  pushHist();
+  // the panel you started on keeps its picture; if it had none, the other one's picture is kept instead
+  const keep = srcOf(A) || !srcOf(B) ? A : B, gone = keep === A ? B : A;
+  keep.pts = U;
+  if (keep.img){ const d = [keep.img.w, keep.img.h], c = coverPlace(pg, keep, d[0], d[1]);
+    if (keep.img.s < c.fit){ keep.img.cx = c.cx; keep.img.cy = c.cy; keep.img.s = c.fit; } keep.img.fit = c.fit; }   // still fills the bigger panel
+  if (!keep.prompt && gone.prompt) keep.prompt = gone.prompt;
+  pg.panels = pg.panels.filter(x => x !== gone);
+  const freed = panelPictures(gone).filter(src => src !== srcOf(keep));
+  bumpPictures(freed);
+  ed.panelSel = keep.id; saveSoon(); renderEditor();
+  toast(freed.length ? 'Panels joined. The other picture is now at the top of All pictures.' : 'Panels joined.');
+}
 function ordered(pg){
   return pg.panels.map(p => ({p, c: G.centroid(p.pts)}))
     .sort((a,b) => (Math.round(a.c[1]/60) - Math.round(b.c[1]/60)) || (a.c[0] - b.c[0])).map(x => x.p);
@@ -1849,10 +1905,11 @@ const renderPaper = () => renderEditor(); // older code calls this name
 function renderTools(){
   document.querySelectorAll('#edTools [data-tool]').forEach(b => { b.classList.toggle('on', b.dataset.tool === ed.tool); b.setAttribute('aria-pressed', b.dataset.tool === ed.tool); });
   $('#edUndo').disabled = !ed.past.length; $('#edRedo').disabled = !ed.future.length;
-  $('#edStage').style.cursor = ed.tool === 'slice' ? 'crosshair' : 'default';
+  $('#edStage').style.cursor = ed.tool === 'slice' || ed.tool === 'join' ? 'crosshair' : 'default';
   $('#edHint').textContent = {
     panels: 'Click a panel to select it · double-click to open it and draw · once selected, drag its picture to move it and scroll to zoom · click a bubble to work on bubbles.',
     slice: 'Press and drag across the page to cut. Hold Shift for a straight line. Only panels your line touches get cut.',
+    join: 'Press on a panel and drag into the panel next to it to join them into one. The panel you start on keeps its picture.',
     cast: 'Drag a person from the right onto the page · drag to move · once selected, scroll over them to make them bigger or smaller · Delete removes them.',
     bubbles: 'Drag a bubble from the right onto the page. Drag to move · double-click to type · blue corners stretch · red dot aims the tail · Delete removes it.'
   }[ed.tool];
@@ -1879,6 +1936,14 @@ function renderPanels(){
   $('#gPanels').innerHTML = svg; $('#edLabels').innerHTML = labels; tickProg();
 }
 function renderCut(){
+  if (ed.join){   // joining: outline both panels, and show the joined shape when they touch
+    const j = ed.join, pg = page(), A = pg.panels.find(x => x.id === j.from), B = j.to && pg.panels.find(x => x.id === j.to);
+    const U = A && B ? unionPanels(A.pts, B.pts) : null, out = (pts, st) => `<path d="${G.path(pts)}" ${st}/>`;
+    let h = A ? out(A.pts, 'fill="rgba(46,111,232,.10)" stroke="#2e6fe8" stroke-width="4"') : '';
+    if (B) h += U ? out(U, 'fill="rgba(46,111,232,.18)" stroke="#2e6fe8" stroke-width="4" stroke-dasharray="10 6"') : out(B.pts, 'fill="rgba(232,53,46,.12)" stroke="#e8352e" stroke-width="4" stroke-dasharray="6 6"');
+    h += `<line x1="${j.a[0]}" y1="${j.a[1]}" x2="${j.b[0]}" y2="${j.b[1]}" stroke="#2e6fe8" stroke-width="4" stroke-linecap="round"/><circle cx="${j.a[0]}" cy="${j.a[1]}" r="7" fill="#2e6fe8" stroke="#fff" stroke-width="3"/><circle cx="${j.b[0]}" cy="${j.b[1]}" r="7" fill="${B && !U ? '#e8352e' : '#2e6fe8'}" stroke="#fff" stroke-width="3"/>`;
+    $('#gCut').innerHTML = h; return;
+  }
   const c = ed.cut;
   $('#gCut').innerHTML = c && Math.hypot(c.x2-c.x1, c.y2-c.y1) > 6 ? `<line x1="${c.x1}" y1="${c.y1}" x2="${c.x2}" y2="${c.y2}" stroke="#2e6fe8" stroke-width="4" stroke-dasharray="10 8" stroke-linecap="round"/><circle cx="${c.x1}" cy="${c.y1}" r="7" fill="#2e6fe8" stroke="#fff" stroke-width="3"/><circle cx="${c.x2}" cy="${c.y2}" r="7" fill="#2e6fe8" stroke="#fff" stroke-width="3"/>` : '';
 }
@@ -1927,6 +1992,9 @@ function renderSide(){
       <label for="edGutter" style="margin:0">Gap between panels: ${pg.gutter}px</label><input type="range" id="edGutter" min="4" max="30" value="${pg.gutter}" style="accent-color:#e8352e;padding:0">
       <h3 style="margin-top:6px">Start from a layout</h3><p class="hint" style="margin:0">Replaces this page's panels (pictures and bubbles stay in your tray).</p>
       <div class="laybtns">${Object.entries(LAYOUTS).map(([k,l]) => `<button type="button" class="lay" data-lay="${k}" title="${l.name}" aria-label="${l.name}">${l.rows.map(([n]) => `<span class="r">${'<i></i>'.repeat(n)}</span>`).join('')}</button>`).join('')}</div>`;
+  } else if (ed.tool === 'join'){
+    h = `<h3>Join panels</h3><p class="hint" style="margin:0">Press on a panel and drag into a panel that touches it. They become one panel.</p>
+      <p class="hint" style="margin:0">The panel you <b>start on</b> keeps its picture and drawing. The other panel’s picture moves to the top of <b>All pictures</b>, so you can use it again.</p>`;
   } else if (ed.tool === 'cast'){
     h = castSide(pg);
   } else if (ed.tool === 'bubbles'){
@@ -2231,6 +2299,7 @@ stage.addEventListener('pointerdown', e => {
     return;
   }
   if (ed.tool === 'slice'){ e.preventDefault(); stage.setPointerCapture(e.pointerId); ed.drag = {kind: 'slice', a: p}; ed.cut = {x1: p[0], y1: p[1], x2: p[0], y2: p[1]}; return; }
+  if (ed.tool === 'join'){ const from = panelAt(p); if (!from) return; e.preventDefault(); stage.setPointerCapture(e.pointerId); ed.drag = {kind: 'join'}; ed.join = {from: from.id, a: p, b: p, to: null}; renderCut(); return; }
   const pn = panelAt(p);
   if (ed.tool === 'bubbles'){ ed.sel = ed.editing = null; renderBubbles(); if (!pn) return; ed.tool = 'panels'; renderTools(); renderSide(); }   // a click on a panel goes to the panel
   if (!pn){ lastDown.key = null; if (ed.panelSel != null){ ed.panelSel = null; renderEditor(); } return; }
@@ -2245,6 +2314,7 @@ stage.addEventListener('pointermove', e => {
   let p = edPt(e); p = [Math.max(0, Math.min(PW, p[0])), Math.max(0, Math.min(PH, p[1]))];
   const pg = page();
   if (d.kind === 'layer'){ const L = (pg.layers || []).find(l => l.id === d.id); if (!L) return; const dx = p[0] - d.start[0], dy = p[1] - d.start[1]; if (Math.abs(dx) + Math.abs(dy) > 2) d.moved = true; L.x = d.x0 + dx; L.y = d.y0 + dy; updateLayer(L); return; }
+  if (d.kind === 'join'){ const over = panelAt(p); ed.join.b = p; ed.join.to = over && over.id !== ed.join.from ? over.id : null; renderCut(); return; }
   if (d.kind === 'slice'){
     if (e.shiftKey){ if (Math.abs(p[0]-d.a[0]) > Math.abs(p[1]-d.a[1])) p[1] = d.a[1]; else p[0] = d.a[0]; }
     ed.cut = {x1: d.a[0], y1: d.a[1], x2: p[0], y2: p[1]}; renderCut(); renderPanels(); return;
@@ -2269,6 +2339,11 @@ stage.addEventListener('pointermove', e => {
 function endDrag(){
   const d = ed.drag; ed.drag = null; if (!d) return;
   const pg = page();
+  if (d.kind === 'join'){
+    const j = ed.join; ed.join = null; renderCut();
+    if (j && j.to) joinPanels(pg, j.from, j.to);
+    return;
+  }
   if (d.kind === 'slice'){
     const c = ed.cut; ed.cut = null;
     if (c && Math.hypot(c.x2-c.x1, c.y2-c.y1) > 24){ pushHist(); pg.panels = cutPanels(pg.panels, [c.x1, c.y1], [c.x2, c.y2], false).map(p => { delete p.fresh; return p; }); saveSoon(); }
@@ -2423,9 +2498,9 @@ $('#delPage').onclick = async e => {
 };
 async function deletePage(i){
   if (pages.length < 2 || !pages[i]) return;
-  const gone = pages[i]; await del('pages', gone.id); thumbs.delete(gone.id); pages.splice(i, 1);
+  const gone = pages[i]; bumpPictures(gone.panels.flatMap(panelPictures)); await del('pages', gone.id); thumbs.delete(gone.id); pages.splice(i, 1);
   if (cur > i || cur >= pages.length) cur = Math.max(0, cur - 1);
-  ls.set('cs.cur', cur); await reorder(); hidePeek(); renderPages(); toast(`Page ${i+1} deleted.`);
+  ls.set('cs.cur', cur); await reorder(); hidePeek(); renderPages(); toast(`Page ${i+1} deleted. Its pictures are at the top of All pictures.`);
 }
 
 /* ---------- page image (download + print) ---------- */
