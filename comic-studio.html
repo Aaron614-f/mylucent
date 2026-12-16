@@ -310,7 +310,7 @@ body>.toast{position:fixed;left:16px;right:16px;bottom:16px;margin:0;border-radi
 </style>
 </head>
 <body>
-<div id="appVersion" aria-label="Comic Studio version 6" style="position:fixed;left:6px;bottom:4px;z-index:9999;font:700 11px/1.3 system-ui,sans-serif;background:#141414;color:#fff;padding:2px 8px;border-radius:999px;opacity:.8;pointer-events:none">Comic Studio · v6</div>
+<div id="appVersion" aria-label="Comic Studio version 7" style="position:fixed;left:6px;bottom:4px;z-index:9999;font:700 11px/1.3 system-ui,sans-serif;background:#141414;color:#fff;padding:2px 8px;border-radius:999px;opacity:.8;pointer-events:none">Comic Studio · v7</div>
 
 <header>
   <h1>Comic <span>Studio</span></h1>
@@ -355,7 +355,8 @@ body>.toast{position:fixed;left:16px;right:16px;bottom:16px;margin:0;border-radi
             <button type="button" id="backCover" class="small">▮ Back page: continue the cover's colours</button>
             <button type="button" id="backRandom" class="small">▮ Back page: random colour</button>
             <a class="btn small" id="dlPage">⬇ Download this page</a>
-            <button type="button" id="printBook" class="small">🖨 Print / PDF whole book</button>
+            <button type="button" id="pdfBook" class="small">⬇ Download whole book as PDF</button>
+            <button type="button" id="printBook" class="small">🖨 Print whole book</button>
             <button type="button" id="delPage" class="small">Delete this page</button>
           </div></div>
       </div>
@@ -2819,7 +2820,7 @@ async function deletePage(i){
 
 /* ---------- page image (download + print) ---------- */
 const smallFor = src => small(src, 512);
-async function renderPagePNG(pg, W = 1600){
+async function renderPagePNG(pg, W = 1600, asCanvas = false){
   try { await Promise.all([document.fonts.load('700 20px "Comic Neue"'), document.fonts.load('20px Bangers')]); } catch {}
   const small = W < 800, k = W / PW, c = document.createElement('canvas'); c.width = W; c.height = Math.round(PH * k);
   const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.scale(k, k);
@@ -2848,6 +2849,7 @@ async function renderPagePNG(pg, W = 1600){
       const T = bt(b); if (T.textStroke){ x.lineWidth = T.textStroke * 2; x.strokeStyle = '#141414'; x.lineJoin = 'round'; x.strokeText(l, b.x, ly); } x.fillStyle = g.color;
       x.fillText(l, b.x, ly); });
   }
+  if (asCanvas) return c;
   return small ? c.toDataURL('image/jpeg', .8) : c.toDataURL('image/png');
 }
 const fileBase = () => (book.title || 'comic').replace(/[^\w-]+/g,'-').toLowerCase();
@@ -2858,6 +2860,45 @@ $('#dlPage').onclick = async e => {
   catch { showTopErr('Could not build the page image.'); }
   a.textContent = '⬇ Download this page';
 };
+/* Download the whole book as a print-ready PDF, made right here (no print window): 300 dpi, 21 × 28 cm pages, one picture per page. */
+function jpegPdf(list, wPt, hPt){
+  const enc = new TextEncoder(), parts = [], offs = []; let len = 0;
+  const push = v => { const b = typeof v === 'string' ? enc.encode(v) : v; parts.push(b); len += b.length; };
+  const obj = (n, body) => { offs[n] = len; push(`${n} 0 obj\n`); body(); push('\nendobj\n'); };
+  const N = list.length, f = v => v.toFixed(2);
+  push('%PDF-1.4\n%âãÏÓ\n');
+  obj(1, () => push('<< /Type /Catalog /Pages 2 0 R >>'));
+  obj(2, () => push(`<< /Type /Pages /Count ${N} /Kids [${list.map((_, i) => `${3 + 3 * i} 0 R`).join(' ')}] >>`));
+  list.forEach((p, i) => { const P = 3 + 3 * i, cs = `q ${f(wPt)} 0 0 ${f(hPt)} 0 0 cm /Im${i} Do Q`;
+    obj(P, () => push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${f(wPt)} ${f(hPt)}] /Resources << /XObject << /Im${i} ${P + 2} 0 R >> >> /Contents ${P + 1} 0 R >>`));
+    obj(P + 1, () => push(`<< /Length ${cs.length} >>\nstream\n${cs}\nendstream`));
+    obj(P + 2, () => { push(`<< /Type /XObject /Subtype /Image /Width ${p.w} /Height ${p.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${p.bytes.length} >>\nstream\n`); push(p.bytes); push('\nendstream'); });
+  });
+  const xref = len, total = 3 + 3 * N;
+  let x = `xref\n0 ${total}\n0000000000 65535 f \n`; for (let n = 1; n < total; n++) x += String(offs[n]).padStart(10, '0') + ' 00000 n \n';
+  push(x + `trailer\n<< /Size ${total} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+  return new Blob(parts, {type: 'application/pdf'});
+}
+let pdfBusy = false;
+$('#pdfBook').onclick = async () => {
+  if (pdfBusy) return; pdfBusy = true; const b = $('#pdfBook'), t0 = Date.now(), tbWas = $('#saveState')?.textContent || '';
+  const say = t => { b.textContent = t; const tb = $('#saveState'); if (tb) tb.textContent = t; };
+  try {
+    const list = [];
+    for (let i = 0; i < pages.length; i++){
+      say(`⬇ PDF: page ${i + 1} of ${pages.length}…`);
+      const c = await renderPagePNG(pages[i], 2480, true);                      // 21 cm at 300 dpi
+      const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', .9));
+      list.push({w: c.width, h: c.height, bytes: new Uint8Array(await blob.arrayBuffer())});
+      c.width = c.height = 1;                                                    // free the memory before the next page
+    }
+    say('⬇ PDF: putting it together…');
+    const pdf = jpegPdf(list, 210 * 72 / 25.4, 280 * 72 / 25.4), a = document.createElement('a');
+    a.href = URL.createObjectURL(pdf); a.download = fileBase() + '.pdf'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    toast(`PDF downloaded: ${pages.length} pages, ${(pdf.size / 1048576).toFixed(0)} MB, in ${Math.round((Date.now() - t0) / 1000)} seconds.`);
+  } catch (err){ console.error(err); showTopErr('Could not make the PDF: ' + (err && err.message || err)); }
+  pdfBusy = false; b.textContent = '⬇ Download whole book as PDF'; const tb = $('#saveState'); if (tb && tb.textContent.startsWith('⬇')) tb.textContent = tbWas;
+};
 $('#printBook').onclick = async () => {
   $('#printBook').textContent = 'Preparing…';
   try { const imgs = []; for (const p of pages) imgs.push(await renderPagePNG(p));
@@ -2865,7 +2906,7 @@ $('#printBook').onclick = async () => {
     await Promise.all([...$('#printArea').querySelectorAll('img')].map(i => i.decode().catch(()=>{})));
     window.print();
   } catch (err){ console.error(err); showTopErr('Could not prepare the book for printing: ' + (err && err.message || err)); }
-  $('#printBook').textContent = '🖨 Print / PDF whole book';
+  $('#printBook').textContent = '🖨 Print whole book';
 };
 
 /* ---------- panel drawing window ---------- */
