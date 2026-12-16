@@ -331,7 +331,7 @@ body>.toast{position:fixed;left:16px;right:16px;bottom:16px;margin:0;border-radi
 </style>
 </head>
 <body>
-<div id="appVersion" aria-label="Comic Studio version 9" style="position:fixed;left:6px;bottom:4px;z-index:9999;font:700 11px/1.3 system-ui,sans-serif;background:#141414;color:#fff;padding:2px 8px;border-radius:999px;opacity:.8;pointer-events:none">Comic Studio · v9</div>
+<div id="appVersion" aria-label="Comic Studio version 11" style="position:fixed;left:6px;bottom:4px;z-index:9999;font:700 11px/1.3 system-ui,sans-serif;background:#141414;color:#fff;padding:2px 8px;border-radius:999px;opacity:.8;pointer-events:none">Comic Studio · v11</div>
 
 <header>
   <h1>Comic <span>Studio</span></h1>
@@ -382,7 +382,7 @@ body>.toast{position:fixed;left:16px;right:16px;bottom:16px;margin:0;border-radi
             <button type="button" id="fitSafe" class="small">⤢ Fit this page inside the guides</button>
             <button type="button" id="fitSafeAll" class="small">⤢ Fit every page inside the guides</button>
             <button type="button" id="mixInside" class="small">⬇ Mixam: inside pages PDF</button>
-            <button type="button" id="mixCover" class="small">⬇ Mixam: cover PDF (paperback)</button>
+            <button type="button" id="mixCover" class="small">⬇ Mixam: cover PDF</button>
             <button type="button" id="printBook" class="small">🖨 Print whole book</button>
             <button type="button" id="delPage" class="small">Delete this page</button>
           </div></div>
@@ -397,7 +397,7 @@ body>.toast{position:fixed;left:16px;right:16px;bottom:16px;margin:0;border-radi
           </div>
         </div>
         <div class="sp spspine" id="spSpineR"></div><button type="button" class="sp sphalf" id="spRight"></button></div>
-        <div class="spbar" id="spBar"><span>Cover spread: back · spine · front</span><label>Spine <input type="number" id="spineMM" min="0" max="80" step="0.1" inputmode="decimal"> mm</label><span class="hint" style="margin:0">(from your Mixam cart)</span><button type="button" class="small" id="spDl">⬇ Mixam cover PDF</button></div>
+        <div class="spbar" id="spBar"><span>Cover spread: back · spine · front</span><label>Book <select id="bindSel"><option value="paper">Paperback</option><option value="hard">Hardcover</option></select></label><label>Spine <input type="number" id="spineMM" min="0" max="80" step="0.1" inputmode="decimal"> mm</label><label id="boardLbl">Cover height <input type="number" id="boardMM" min="280" max="340" step="0.5" inputmode="decimal"> mm</label><span class="hint" style="margin:0" id="bindHint">(from your Mixam cart)</span><button type="button" class="small" id="spWrap">🖼 One picture across the whole cover</button><button type="button" class="small" id="spWrapUp">⬆ Upload a wide picture</button><input type="file" id="spWrapFile" accept="image/*" hidden><button type="button" class="small" id="spDl">⬇ Mixam cover PDF</button></div>
         </div>
         <aside class="edside" id="edSide"></aside>
       </div>
@@ -2001,7 +2001,7 @@ function spineCss(){ return spineCols ? `linear-gradient(to bottom, ${spineCols.
 const spineMM = () => { const v = parseFloat(book.spine); return isFinite(v) && v >= 0 ? v : 6; };
 const spreadImgs = new Map();   // page id -> {key, url}
 async function spreadImg(pg){ const key = thumbKey(pg), had = spreadImgs.get(pg.id); if (had && had.key === key) return had.url;
-  const url = await renderPagePNG(pg, 760); spreadImgs.set(pg.id, {key, url}); return url; }
+  const url = await renderPagePNG(pg, 900); spreadImgs.set(pg.id, {key, url}); return url; }
 async function spineFrom(front){
   const key = thumbKey(front); if (spineKey === key && spineCols) return; spineKey = key;
   try { const c = await renderPagePNG(front, 120, true), x = c.getContext('2d'), d = x.getImageData(0, 0, 3, c.height).data, n = 16, out = [];
@@ -2010,18 +2010,71 @@ async function spineFrom(front){
       out.push(`rgb(${Math.round(r/k)},${Math.round(g/k)},${Math.round(bl/k)})`); }
     spineCols = out; } catch { spineCols = null; }
 }
+/* one picture across back + spine + front: both covers show slices of the same picture, kept lined up */
+const mainPanel = pg => pg && pg.panels.slice().sort((a, b) => { const A = G.bbox(a.pts), B = G.bbox(b.pts); return B.w*B.h - A.w*A.h; })[0];
+const isHard = () => book.binding === 'hard';
+const HINGE = 5;                                         // Mixam hardcover: 5 mm hinge each side of the spine
+const boardH = () => { const v = parseFloat(book.boardH); return isFinite(v) && v >= 280 ? v : 297; };
+const gapMM = () => spineMM() + (isHard() ? 2*HINGE : 0);   // what sits between the back and front covers
+const spineU = () => gapMM() * MM;
+const wrapOn = () => !!(book.wrap && book.wrap.on && pages.some(p => p.kind === 'cover') && pages.some(p => p.kind === 'back'));
+let wrapSaveT = null;
+function syncWrap(){
+  if (!wrapOn()) return;
+  const pg = page(); if (pg.kind !== 'cover' && pg.kind !== 'back') return;
+  const other = pages.find(p => p.kind === (pg.kind === 'cover' ? 'back' : 'cover')), a = mainPanel(pg), b = mainPanel(other);
+  if (!a || !b || !a.img || !srcOf(a)) return;
+  const shift = (PW + spineU()) * (pg.kind === 'cover' ? 1 : -1);   // spread x = back x = front x + page + spine
+  const want = {w: a.img.w, h: a.img.h, s: a.img.s, cx: a.img.cx + shift, cy: a.img.cy, upload: srcOf(a), take: null};
+  const m = b.img || {};
+  if (m.upload === want.upload && Math.abs((m.cx || 0) - want.cx) < .01 && Math.abs((m.cy || 0) - want.cy) < .01 && Math.abs((m.s || 0) - want.s) < 1e-5) return;
+  b.img = Object.assign({}, m, want); delete b.autoPlace;
+  clearTimeout(wrapSaveT); wrapSaveT = setTimeout(() => savePage(other), 600);
+}
+async function startWrap(src){
+  let front = pages.find(p => p.kind === 'cover'); if (!front) return toast('Add a cover page first (Page ▾ → Add a cover page).');
+  src = src || srcOf(mainPanel(front)); if (!src) return toast('Put a picture on the front cover first, or use “Upload a wide picture”.');
+  const d = await loadDims(src); if (!d) return showTopErr('Could not open that picture.');
+  let back = pages.find(p => p.kind === 'back');
+  if (!back){ back = newPage(); back.kind = 'back'; back.gutter = 0.1; back.panels = [newPanel([[0,0],[PW,0],[PW,PH],[0,PH]])]; back.layers = []; pages.push(back); }
+  pushHist();
+  const SW = 2*PW + spineU(), S = Math.max(SW / d[0], PH / d[1]), fp = mainPanel(front), bp = mainPanel(back);
+  fp.img = {w: d[0], h: d[1], s: S, cx: SW/2 - (PW + spineU()), cy: PH/2, upload: src, take: null}; delete fp.autoPlace;
+  bp.img = {w: d[0], h: d[1], s: S, cx: SW/2, cy: PH/2, upload: src, take: null}; delete bp.autoPlace;
+  book.wrap = {on: true}; saveBook(); bumpPictures([src]);
+  await savePage(front); await savePage(back); await reorder();
+  if (page().kind !== 'cover' && page().kind !== 'back'){ cur = pages.indexOf(front); ls.set('cs.cur', cur); }
+  renderPages(); toast('One picture now runs across the back, spine and front. Drag it on either side and the other side follows.');
+}
+$('#spWrap').onclick = () => { if (wrapOn()){ book.wrap = {on: false}; saveBook(); renderSpread(); toast('The covers are separate again. Each side keeps its part of the picture.'); } else startWrap(); };
+$('#spWrapUp').onclick = () => $('#spWrapFile').click();
+$('#spWrapFile').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  const b = $('#spWrapUp'), was = b.textContent; b.textContent = 'Uploading…'; b.disabled = true;
+  try { const data = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(f); }); const url = await upload(data); await startWrap(url); }
+  catch (err){ showTopErr('Could not upload that picture: ' + (err && err.message || err)); }
+  b.textContent = was; b.disabled = false; };
+// the bit of the wide picture that falls on the spine, as CSS for the editor
+function wrapSpineCss(px){
+  const back = pages.find(p => p.kind === 'back'), m = back && mainPanel(back) && mainPanel(back).img; if (!m || !m.upload) return null;
+  const W = m.w * m.s, H = m.h * m.s, left = m.cx - W/2 - PW, top = m.cy - H/2;
+  return `url("${m.upload}") ${(left * px).toFixed(1)}px ${(top * px).toFixed(1)}px / ${(W * px).toFixed(1)}px ${(H * px).toFixed(1)}px no-repeat`;
+}
 let spreadT = null, spreadRun = 0;
 function renderSpread(){
   const pg = page(), on = !!(pg && (pg.kind === 'cover' || pg.kind === 'back'));
   $('#edSpread').classList.toggle('on', on); $('#spBar').classList.toggle('on', on);
   if (!on){ edScale(); return; }
   if (document.activeElement !== $('#spineMM')) $('#spineMM').value = spineMM();
+  $('#bindSel').value = isHard() ? 'hard' : 'paper'; $('#boardLbl').hidden = !isHard(); if (document.activeElement !== $('#boardMM')) $('#boardMM').value = boardH();
+  $('#bindHint').textContent = isHard() ? '(spine from your cart; the strip includes the two 5 mm hinges)' : '(from your Mixam cart)';
   const front = pages.find(p => p.kind === 'cover'), back = pages.find(p => p.kind === 'back'), editFront = pg.kind === 'cover';
   const L = $('#spLeft'), R = $('#spRight'); L.hidden = !editFront; R.hidden = editFront; $('#spSpineL').hidden = !editFront; $('#spSpineR').hidden = editFront;
   const other = editFront ? back : front, box = editFront ? L : R;
   // the spine is drawn to scale: its width compared with the 210 mm page
-  const w = $('#edStage').clientWidth || 300, sw = Math.max(4, Math.round(w * spineMM() / 210));
-  for (const el of [$('#spSpineL'), $('#spSpineR')]){ el.style.width = sw + 'px'; el.style.background = spineCss(); }
+  syncWrap();
+  const w = $('#edStage').clientWidth || 300, sw = Math.max(4, Math.round(w * gapMM() / 210)), wrapBg = wrapOn() && wrapSpineCss((w - 8) / PW);
+  for (const el of [$('#spSpineL'), $('#spSpineR')]){ el.style.width = sw + 'px'; el.style.background = wrapBg || spineCss(); }
+  $('#spWrap').textContent = wrapOn() ? '✂ Separate pictures again' : '🖼 One picture across the whole cover';
   box.style.aspectRatio = `${PW + 8} / ${PH + 8}`;
   if (!other){ box.classList.add('empty'); box.innerHTML = editFront ? '+ Make the back cover<br><span style="font-weight:600;font-size:12px">continuing the front cover’s colours</span>' : '+ Add a front cover'; box.dataset.go = editFront ? 'makeback' : 'makecover'; }
   else { box.classList.remove('empty'); box.dataset.go = String(pages.indexOf(other)); if (!box.querySelector('img')) box.innerHTML = `<img alt=""><span class="sptag">${editFront ? 'Back cover · click to edit' : 'Front cover · click to edit'}</span>`;
@@ -2030,7 +2083,7 @@ function renderSpread(){
   clearTimeout(spreadT); const run = ++spreadRun;
   spreadT = setTimeout(async () => {
     try {
-      if (front){ await spineFrom(front); if (run !== spreadRun) return; for (const el of [$('#spSpineL'), $('#spSpineR')]) el.style.background = spineCss(); document.querySelectorAll('.spmini').forEach(el => el.style.background = spineCss()); }
+      if (front){ await spineFrom(front); if (run !== spreadRun) return; if (!wrapOn()) for (const el of [$('#spSpineL'), $('#spSpineR')]) el.style.background = spineCss(); document.querySelectorAll('.spmini').forEach(el => el.style.background = spineCss()); }
       if (other){ const url = await spreadImg(other); if (run !== spreadRun) return; const im = box.querySelector('img'); if (im && im.getAttribute('src') !== url) im.src = url; }
     } catch (e){ console.warn('spread', e); }
   }, 120);
@@ -2041,6 +2094,8 @@ for (const id of ['#spLeft', '#spRight']) $(id).onclick = e => { const go = e.cu
   const i = +go; if (isFinite(i) && pages[i]){ cur = i; ls.set('cs.cur', cur); hidePeek(); renderPages(); } };
 $('#spineMM').oninput = () => { const v = parseFloat(String($('#spineMM').value).replace(',', '.')); if (isFinite(v) && v >= 0 && v <= 80){ book.spine = v; saveBook(); renderSpread(); } };
 $('#spDl').onclick = () => $('#mixCover').click();
+$('#bindSel').onchange = () => { book.binding = $('#bindSel').value; saveBook(); renderSpread(); renderSafe(); toast(isHard() ? 'Hardcover: the cover file gets 5 mm hinges each side of the spine and 20 mm of wrap-around bleed.' : 'Paperback: spine only, with 3 mm bleed.'); };
+$('#boardMM').oninput = () => { const v = parseFloat(String($('#boardMM').value).replace(',', '.')); if (isFinite(v) && v >= 280 && v <= 340){ book.boardH = v; saveBook(); } };
 document.addEventListener('click', e => { if (e.target.closest('#spMakeBack')){ const ci = pages.findIndex(p => p.kind === 'cover'); if (ci >= 0){ cur = ci; } $('#backCover').click(); } });
 
 /* small pictures of every page, for the page strip */
@@ -2911,15 +2966,16 @@ async function deletePage(i){
 
 /* ---------- page image (download + print) ---------- */
 const smallFor = src => small(src, 512);
-async function renderPagePNG(pg, W = 1600, asCanvas = false, bleed = 0){
+async function renderPagePNG(pg, W = 1600, asCanvas = false, bleed = 0, opt = {}){
   try { await Promise.all([document.fonts.load('700 20px "Comic Neue"'), document.fonts.load('20px Bangers')]); } catch {}
   const b = bleed, small = W < 800, k = W / (PW + 2*b), c = document.createElement('canvas'); c.width = W; c.height = Math.round((PH + 2*b) * k);
-  const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.scale(k, k); x.translate(b, b);
+  const x = c.getContext('2d'); if (!opt.clear){ x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); } x.scale(k, k); x.translate(b, b);
   const ox = (q, max) => b && q <= .5 ? -b : b && q >= max - .5 ? max + b : q;   // a point on the page edge moves out into the bleed
   const grow = pts => b ? pts.map(q => [ox(q[0], PW), ox(q[1], PH)]) : pts;
   for (const m of (pg.marks || []).filter(m => m.kind === 'box')){ const r = boxOf(m), x0 = ox(r.x, PW), y0 = ox(r.y, PH), x1 = ox(r.x + r.w, PW), y1 = ox(r.y + r.h, PH); x.fillStyle = m.color; x.fillRect(x0, y0, x1 - x0, y1 - y0); }
   for (const pn of pg.panels){
     const ins = grow(G.inset(pn.pts, (pg.gutter || 12)/2)), path = new Path2D(G.path(ins)), src = srcOf(pn);
+    if (pn === opt.skip) continue;
     x.fillStyle = '#fff'; x.fill(path);
     if (src && pn.img){ try { const im = await loadImg(small ? await smallFor(src) : src), m = pn.img, bb = G.bbox(ins), sc = Math.max(m.s, bb.w / m.w, bb.h / m.h);   // still covers a panel that grew into the bleed
       x.save(); x.clip(path); x.drawImage(im, m.cx - m.w*sc/2, m.cy - m.h*sc/2, m.w*sc, m.h*sc); x.restore(); } catch (e){ console.warn('A picture could not be loaded for the page download', src); } }   // one missing picture must not stop the whole book
@@ -2959,7 +3015,7 @@ var MM = PW / 210, MIX = {bleed: 3, bind: 12, edge: 5};   // var: the editor may
 // which side of the spread a page sits on: the first inside page is a right-hand page (binding on its left)
 function pageSide(i){ const p = pages[i]; if (!p) return 'right'; if (p.kind === 'cover') return 'cover'; if (p.kind === 'back') return 'back';
   const n = pages.slice(0, i + 1).filter(q => q.kind !== 'cover' && q.kind !== 'back').length; return n % 2 ? 'right' : 'left'; }
-function safeRect(i){ const side = pageSide(i), e = MIX.edge * MM, g = MIX.bind * MM;
+function safeRect(i){ const side = pageSide(i), e = ((side === 'cover' || side === 'back') && book.binding === 'hard' ? 8 : MIX.edge) * MM, g = MIX.bind * MM;
   const L = side === 'right' ? g : e, R = side === 'left' ? g : e; return {x: L, y: e, w: PW - L - R, h: PH - 2*e, side}; }
 var showGuides2 = ls.get('cs.guides') === '1';
 function renderSafe(){
@@ -3013,21 +3069,38 @@ $('#mixInside').onclick = () => mixJob($('#mixInside'), async say => {
 $('#mixCover').onclick = () => mixJob($('#mixCover'), async say => {
   const front = pages.find(p => p.kind === 'cover'), back = pages.find(p => p.kind === 'back');
   if (!front) return toast('Add a cover page first (Page ▾ → Add a cover page).');
-  const sp = prompt('Spine width in mm (Mixam shows it in your shopping cart once you pick the paper and page count):', String(spineMM())); if (sp == null) return;
+  const hard = isHard();
+  const sp = prompt(`${hard ? 'HARDCOVER' : 'PAPERBACK'} cover.\nSpine width in mm (Mixam shows it in your cart once you pick the paper and page count):`, String(spineMM())); if (sp == null) return;
   { const v = parseFloat(String(sp).replace(',', '.')); if (isFinite(v) && v >= 0){ book.spine = v; saveBook(); if ($('#spineMM')) $('#spineMM').value = v; } }
-  const spine = Math.max(0, parseFloat(String(sp).replace(',', '.')) || 0), bl = MIX.bleed * MM, pageW = pxFor(210 + 2*MIX.bleed), mmPx = pageW / (210 + 2*MIX.bleed);
-  const W = Math.round((2*MIX.bleed + 420 + spine) * mmPx), H = Math.round((280 + 2*MIX.bleed) * mmPx);
-  const pdf = await pagesToPdf([async () => {
-    const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, W, H);
-    say('back cover'); if (back){ const b = await renderPagePNG(back, pageW, true, bl); x.drawImage(b, 0, 0); b.width = 1; }
-    say('front cover'); const f = await renderPagePNG(front, pageW, true, bl), fx = Math.round((MIX.bleed + 210 + spine - MIX.bleed) * mmPx); x.drawImage(f, fx, 0);
-    // the spine: the colour down the front cover's left edge, so back, spine and front run together
-    const sx0 = Math.round((MIX.bleed + 210) * mmPx), sw = Math.max(0, Math.round(spine * mmPx));
-    if (sw){ const strip = x.getImageData(fx + Math.round(MIX.bleed * mmPx) + 2, 0, 1, H); x.save(); for (let y = 0; y < H; y++){ const i = y * 4; x.fillStyle = `rgb(${strip.data[i]},${strip.data[i+1]},${strip.data[i+2]})`; x.fillRect(sx0, y, sw, 1); } x.restore(); }
-    f.width = 1; return c;
-  }], say, 2*MIX.bleed + 420 + spine, 280 + 2*MIX.bleed, MIX.bleed);
-  saveBlob(pdf, fileBase() + '-mixam-cover.pdf');
-  toast(`Cover PDF saved: back + ${spine} mm spine + front, with 3 mm bleed.${back ? '' : ' There is no back page yet, so the back is white.'}`);
+  // Mixam's layout, in mm. Paperback: 3 mm bleed, back | spine | front. Hardcover: 20 mm wrap-around bleed, back | 5 mm hinge | spine | 5 mm hinge | front, boards a little taller than the pages.
+  const spine = spineMM(), B = hard ? 20 : MIX.bleed, gap = gapMM(), P = 210, Hc = hard ? boardH() : 280;
+  const fileW = B + P + gap + P + B, fileH = B + Hc + B, mm = 300 / 25.4, Wpx = Math.round(fileW * mm), Hpx = Math.round(fileH * mm);
+  const top = B + (Hc - 280) / 2, ext = Math.max(B, top);                  // how far each page must reach past its own edges
+  const backX = B, frontX = B + P + gap, midX = B + P;
+  const c = document.createElement('canvas'); c.width = Wpx; c.height = Hpx; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, Wpx, Hpx);
+  const pageWpx = Math.round((P + 2*ext) * mm), eU = ext * MM;
+  const wrap = wrapOn(), bpn = back && mainPanel(back), fpn = mainPanel(front), bm = wrap && bpn && bpn.img && bpn.img.upload ? bpn.img : null;
+  if (bm){   // one picture across everything, grown if needed so it also fills the hinges and the wrap-around
+    say('wide picture'); const im = await loadImg(bm.upload), W2 = bm.w * bm.s, H2 = bm.h * bm.s;
+    const X0 = -B * MM, X1 = (fileW - B) * MM, Y0 = -top * MM, Y1 = (fileH - top) * MM;
+    const f = Math.max(1, 2*(bm.cx - X0)/W2, 2*(X1 - bm.cx)/W2, 2*(bm.cy - Y0)/H2, 2*(Y1 - bm.cy)/H2), u = mm / MM;
+    x.drawImage(im, (B * MM + bm.cx - f*W2/2) * u, (top * MM + bm.cy - f*H2/2) * u, f*W2*u, f*H2*u);
+  }
+  const putSide = async (pg, pn, left, clipX0, clipX1, label) => {
+    say(label); const r = await renderPagePNG(pg, pageWpx, true, eU, bm ? {clear: true, skip: pn} : {});
+    x.save(); x.beginPath(); x.rect(clipX0 * mm, 0, (clipX1 - clipX0) * mm, Hpx); x.clip(); x.drawImage(r, (left - ext) * mm, (top - ext) * mm); x.restore(); r.width = 1;
+  };
+  if (back) await putSide(back, bpn, backX, 0, midX, 'back cover');
+  await putSide(front, fpn, frontX, midX + gap, fileW, 'front cover');
+  if (!bm && gap > 0){   // spine (and hinges): the colour down the front cover's left edge
+    const col = x.getImageData(Math.round(frontX * mm) + 2, 0, 1, Hpx).data, x0 = Math.floor(midX * mm), w0 = Math.ceil(gap * mm);
+    for (let y = 0; y < Hpx; y++){ const i = y * 4; x.fillStyle = `rgb(${col[i]},${col[i+1]},${col[i+2]})`; x.fillRect(x0, y, w0, 1); }
+  }
+  say('putting it together'); const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', .9)); const bytes = new Uint8Array(await blob.arrayBuffer()); c.width = c.height = 1;
+  const pdf = jpegPdf([{w: Wpx, h: Hpx, bytes}], fileW * 72 / 25.4, fileH * 72 / 25.4, B);
+  saveBlob(pdf, fileBase() + (hard ? '-mixam-hardcover.pdf' : '-mixam-cover.pdf'));
+  toast(hard ? `Hardcover file saved: ${(fileW - 2*B).toFixed(1)} × ${Hc} mm (back + 5 mm hinge + ${spine} mm spine + 5 mm hinge + front), plus 20 mm wrap-around bleed.`
+             : `Cover file saved: ${(fileW - 2*B).toFixed(1)} × 280 mm (back + ${spine} mm spine + front), plus 3 mm bleed.${back ? '' : ' There is no back page yet, so the back is white.'}`);
 });
 
 /* Download the whole book as a print-ready PDF, made right here (no print window): 300 dpi, 21 × 28 cm pages, one picture per page. */
