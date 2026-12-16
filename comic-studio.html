@@ -259,6 +259,7 @@ body>.toast{position:fixed;left:16px;right:16px;bottom:16px;margin:0;border-radi
 .voicelist .vr{display:grid;grid-template-columns:1fr auto 1fr auto;gap:6px;align-items:center}
 .voicelist input{height:32px;min-height:32px;font-size:13px;padding:0 8px}
 .voicelist button{min-height:32px;height:32px;padding:0 10px;font-size:12.5px}
+.menusep{font:800 11px 'Nunito Sans',sans-serif;text-transform:uppercase;letter-spacing:.06em;color:#6b6670;padding:8px 4px 2px;border-top:2px solid var(--line);margin-top:4px}
 .swatches{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .swatches .sw{width:30px;height:30px;min-height:30px;padding:0;border:2px solid #141414;border-radius:6px;box-shadow:none}
 .swatches .sw.on{outline:3px solid #2e6fe8;outline-offset:2px}
@@ -310,7 +311,7 @@ body>.toast{position:fixed;left:16px;right:16px;bottom:16px;margin:0;border-radi
 </style>
 </head>
 <body>
-<div id="appVersion" aria-label="Comic Studio version 7" style="position:fixed;left:6px;bottom:4px;z-index:9999;font:700 11px/1.3 system-ui,sans-serif;background:#141414;color:#fff;padding:2px 8px;border-radius:999px;opacity:.8;pointer-events:none">Comic Studio · v7</div>
+<div id="appVersion" aria-label="Comic Studio version 8" style="position:fixed;left:6px;bottom:4px;z-index:9999;font:700 11px/1.3 system-ui,sans-serif;background:#141414;color:#fff;padding:2px 8px;border-radius:999px;opacity:.8;pointer-events:none">Comic Studio · v8</div>
 
 <header>
   <h1>Comic <span>Studio</span></h1>
@@ -356,6 +357,12 @@ body>.toast{position:fixed;left:16px;right:16px;bottom:16px;margin:0;border-radi
             <button type="button" id="backRandom" class="small">▮ Back page: random colour</button>
             <a class="btn small" id="dlPage">⬇ Download this page</a>
             <button type="button" id="pdfBook" class="small">⬇ Download whole book as PDF</button>
+            <div class="menusep">Printing with Mixam (210 × 280 mm)</div>
+            <button type="button" id="guidesBtn" class="small">▦ Show print guides</button>
+            <button type="button" id="fitSafe" class="small">⤢ Fit this page inside the guides</button>
+            <button type="button" id="fitSafeAll" class="small">⤢ Fit every page inside the guides</button>
+            <button type="button" id="mixInside" class="small">⬇ Mixam: inside pages PDF</button>
+            <button type="button" id="mixCover" class="small">⬇ Mixam: cover PDF (paperback)</button>
             <button type="button" id="printBook" class="small">🖨 Print whole book</button>
             <button type="button" id="delPage" class="small">Delete this page</button>
           </div></div>
@@ -364,7 +371,7 @@ body>.toast{position:fixed;left:16px;right:16px;bottom:16px;margin:0;border-radi
         <div class="edstage" id="edStage">
           <div class="edpage" id="edPage">
             <svg id="edSvg" width="540" height="720" viewBox="0 0 540 720" aria-hidden="true"><defs><pattern id="edDots" width="10" height="10" patternUnits="userSpaceOnUse"><circle cx="5" cy="5" r="1.6" fill="rgba(20,20,20,.13)"/></pattern></defs><g id="gMarksBg"></g><g id="gPanels"></g><g id="gCut"></g></svg>
-            <div id="edLayers"></div><div id="edLabels"></div><svg width="540" height="720" viewBox="0 0 540 720" aria-hidden="true" style="pointer-events:none"><g id="gMarks"></g><g id="gBubbles"></g><g id="gGuide"></g></svg><div id="edText"></div><div id="edHandles"></div>
+            <div id="edLayers"></div><div id="edLabels"></div><svg width="540" height="720" viewBox="0 0 540 720" aria-hidden="true" style="pointer-events:none"><g id="gMarks"></g><g id="gBubbles"></g><g id="gGuide"></g><g id="gSafe"></g></svg><div id="edText"></div><div id="edHandles"></div>
           </div>
         </div>
         <aside class="edside" id="edSide"></aside>
@@ -2015,7 +2022,7 @@ $('#pages').addEventListener('drop', async e => {
   if (!b) return; const to = +b.dataset.pg; if (to === from) return;
   const curPg = page(), [moved] = pages.splice(from, 1); pages.splice(to, 0, moved); cur = pages.indexOf(curPg); await reorder(); renderPages();
 });
-function renderEditor(){ edScale(); renderPanels(); renderLayers(); renderCut(); renderMarks(); renderBubbles(); renderSide(); renderTools(); thumbsSoon(); }
+function renderEditor(){ edScale(); renderPanels(); renderLayers(); renderCut(); renderMarks(); renderSafe(); renderBubbles(); renderSide(); renderTools(); thumbsSoon(); }
 const renderPaper = () => renderEditor(); // older code calls this name
 
 function renderTools(){
@@ -2820,15 +2827,18 @@ async function deletePage(i){
 
 /* ---------- page image (download + print) ---------- */
 const smallFor = src => small(src, 512);
-async function renderPagePNG(pg, W = 1600, asCanvas = false){
+async function renderPagePNG(pg, W = 1600, asCanvas = false, bleed = 0){
   try { await Promise.all([document.fonts.load('700 20px "Comic Neue"'), document.fonts.load('20px Bangers')]); } catch {}
-  const small = W < 800, k = W / PW, c = document.createElement('canvas'); c.width = W; c.height = Math.round(PH * k);
-  const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.scale(k, k);
-  for (const m of (pg.marks || []).filter(m => m.kind === 'box')){ const r = boxOf(m); x.fillStyle = m.color; x.fillRect(r.x, r.y, r.w, r.h); }
+  const b = bleed, small = W < 800, k = W / (PW + 2*b), c = document.createElement('canvas'); c.width = W; c.height = Math.round((PH + 2*b) * k);
+  const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.scale(k, k); x.translate(b, b);
+  const ox = (q, max) => b && q <= .5 ? -b : b && q >= max - .5 ? max + b : q;   // a point on the page edge moves out into the bleed
+  const grow = pts => b ? pts.map(q => [ox(q[0], PW), ox(q[1], PH)]) : pts;
+  for (const m of (pg.marks || []).filter(m => m.kind === 'box')){ const r = boxOf(m), x0 = ox(r.x, PW), y0 = ox(r.y, PH), x1 = ox(r.x + r.w, PW), y1 = ox(r.y + r.h, PH); x.fillStyle = m.color; x.fillRect(x0, y0, x1 - x0, y1 - y0); }
   for (const pn of pg.panels){
-    const ins = G.inset(pn.pts, (pg.gutter || 12)/2), path = new Path2D(G.path(ins)), src = srcOf(pn);
+    const ins = grow(G.inset(pn.pts, (pg.gutter || 12)/2)), path = new Path2D(G.path(ins)), src = srcOf(pn);
     x.fillStyle = '#fff'; x.fill(path);
-    if (src && pn.img){ try { const im = await loadImg(small ? await smallFor(src) : src), m = pn.img; x.save(); x.clip(path); x.drawImage(im, m.cx - m.w*m.s/2, m.cy - m.h*m.s/2, m.w*m.s, m.h*m.s); x.restore(); } catch (e){ console.warn('A picture could not be loaded for the page download', src); } }   // one missing picture must not stop the whole book
+    if (src && pn.img){ try { const im = await loadImg(small ? await smallFor(src) : src), m = pn.img, bb = G.bbox(ins), sc = Math.max(m.s, bb.w / m.w, bb.h / m.h);   // still covers a panel that grew into the bleed
+      x.save(); x.clip(path); x.drawImage(im, m.cx - m.w*sc/2, m.cy - m.h*sc/2, m.w*sc, m.h*sc); x.restore(); } catch (e){ console.warn('A picture could not be loaded for the page download', src); } }   // one missing picture must not stop the whole book
     x.lineWidth = 5; x.lineJoin = 'round'; x.strokeStyle = '#141414'; x.stroke(path);
   }
   for (const l of pg.layers || []){
@@ -2860,8 +2870,83 @@ $('#dlPage').onclick = async e => {
   catch { showTopErr('Could not build the page image.'); }
   a.textContent = '⬇ Download this page';
 };
+/* ---------- Printing with Mixam: 210 × 280 mm pages, 3 mm bleed, quiet areas of 12 mm at the binding edge and 5 mm elsewhere ---------- */
+var MM = PW / 210, MIX = {bleed: 3, bind: 12, edge: 5};   // var: the editor may draw before this line has run
+// which side of the spread a page sits on: the first inside page is a right-hand page (binding on its left)
+function pageSide(i){ const p = pages[i]; if (!p) return 'right'; if (p.kind === 'cover') return 'cover'; if (p.kind === 'back') return 'back';
+  const n = pages.slice(0, i + 1).filter(q => q.kind !== 'cover' && q.kind !== 'back').length; return n % 2 ? 'right' : 'left'; }
+function safeRect(i){ const side = pageSide(i), e = MIX.edge * MM, g = MIX.bind * MM;
+  const L = side === 'right' ? g : e, R = side === 'left' ? g : e; return {x: L, y: e, w: PW - L - R, h: PH - 2*e, side}; }
+var showGuides2 = ls.get('cs.guides') === '1';
+function renderSafe(){
+  const el = $('#gSafe'); if (!el) return;
+  if (!showGuides2){ el.innerHTML = ''; return; }
+  const r = safeRect(cur), sideTxt = {right: 'binding edge on the left', left: 'binding edge on the right', cover: 'front cover', back: 'back cover'}[r.side];
+  el.innerHTML = `<path d="M0,0H${PW}V${PH}H0Z M${r.x},${r.y}V${r.y + r.h}H${r.x + r.w}V${r.y}Z" fill="rgba(232,53,46,.10)" fill-rule="evenodd"/>
+    <rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" fill="none" stroke="#e8352e" stroke-width="1.5" stroke-dasharray="7 5"/>
+    <text x="${PW/2}" y="${r.y + r.h - 6}" text-anchor="middle" font-family="Nunito Sans,sans-serif" font-size="10" font-weight="700" fill="#e8352e">Keep faces and words inside the red line (${sideTxt})</text>`;
+}
+function setGuides(on){ showGuides2 = on; ls.set('cs.guides', on ? '1' : '0'); $('#guidesBtn').textContent = on ? '▦ Hide print guides' : '▦ Show print guides'; renderSafe(); }
+$('#guidesBtn').onclick = () => { $('#pagePop').hidden = true; setGuides(!showGuides2); };
+setTimeout(() => setGuides(showGuides2), 0);
+// shrink a page's panels, pictures, bubbles, cut-outs and lines to sit inside the guides
+function fitPage(i){
+  const pg = pages[i]; if (!pg || pg.kind === 'cover' || pg.kind === 'back' || !pg.panels.length) return false;
+  const all = pg.panels.flatMap(p => G.inset(p.pts, (pg.gutter || 12)/2)), X = all.map(q => q[0]), Y = all.map(q => q[1]);
+  const bx0 = Math.min(...X), by0 = Math.min(...Y), bw = Math.max(...X) - bx0, bh = Math.max(...Y) - by0, r = safeRect(i), half = (pg.gutter || 12)/2;
+  // the outer panel edges (after their gap) land on the red line
+  const tx = r.x - half, ty = r.y - half, sx = (r.w + 2*half) / (bw + 2*half), sy = (r.h + 2*half) / (bh + 2*half), ox0 = bx0 - half, oy0 = by0 - half;
+  const T = (px, py) => [tx + (px - ox0) * sx, ty + (py - oy0) * sy], S = Math.min(sx, sy);
+  if (Math.abs(sx - 1) < .003 && Math.abs(sy - 1) < .003 && Math.abs(tx - ox0) < .5 && Math.abs(ty - oy0) < .5) return false;
+  for (const pn of pg.panels){ pn.pts = pn.pts.map(q => T(q[0], q[1])); if (pn.img){ const c = T(pn.img.cx, pn.img.cy); pn.img.cx = c[0]; pn.img.cy = c[1]; pn.img.s *= Math.max(sx, sy); if (pn.img.fit) pn.img.fit *= Math.max(sx, sy); } }
+  for (const b of pg.bubbles){ const a = T(b.x, b.y), t = T(b.tx, b.ty); b.x = a[0]; b.y = a[1]; b.tx = t[0]; b.ty = t[1]; if (b.bw) b.bw *= S; if (b.bh) b.bh *= S; }
+  for (const l of pg.layers || []){ const a = T(l.x, l.y); l.x = a[0]; l.y = a[1]; l.h *= S; }
+  for (const m of pg.marks || []){ const a = T(m.x1, m.y1), z = T(m.x2, m.y2); Object.assign(m, {x1: a[0], y1: a[1], x2: z[0], y2: z[1]}); }
+  return true;
+}
+$('#fitSafe').onclick = () => { $('#pagePop').hidden = true; pushHist(); if (fitPage(cur)){ saveSoon(); setGuides(true); renderEditor(); toast('This page now sits inside the print guides. Undo puts it back.'); } else { ed.past.pop(); toast(page().kind ? 'Covers fill the whole page, so they are left as they are.' : 'This page already fits the guides.'); } };
+$('#fitSafeAll').onclick = async () => { $('#pagePop').hidden = true; if (!confirm('Shrink every inside page so it sits inside the print guides? (Covers are left as they are.)')) return;
+  let n = 0; for (let i = 0; i < pages.length; i++) if (fitPage(i)){ n++; await savePage(pages[i]); }
+  ed.past = []; ed.future = []; setGuides(true); renderEditor(); thumbs.clear?.(); renderPages(); toast(`${n} page${n === 1 ? '' : 's'} fitted inside the print guides.`); };
+// files for Mixam
+async function pagesToPdf(list, label, wMM, hMM, trim){
+  const btn = label, items = [];
+  for (let i = 0; i < list.length; i++){ btn(`page ${i + 1} of ${list.length}`); const c = await list[i](); const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', .9));
+    items.push({w: c.width, h: c.height, bytes: new Uint8Array(await blob.arrayBuffer())}); c.width = c.height = 1; }
+  btn('putting it together'); return jpegPdf(items, wMM * 72 / 25.4, hMM * 72 / 25.4, trim);
+}
+const pxFor = mm => Math.round(mm / 25.4 * 300);
+function saveBlob(blob, name){ const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
+let mixBusy = false;
+async function mixJob(btn, fn){ if (mixBusy) return; mixBusy = true; $('#pagePop').hidden = true; toast('Making the print file… this takes a little while for a big book.'); const was = btn.textContent, t0 = Date.now(); try { await fn(t => { btn.textContent = '⬇ ' + t + '…'; }); } catch (err){ console.error(err); showTopErr('Could not make the file: ' + (err && err.message || err)); } btn.textContent = was; mixBusy = false; return t0; }
+$('#mixInside').onclick = () => mixJob($('#mixInside'), async say => {
+  const inside = pages.filter(p => p.kind !== 'cover' && p.kind !== 'back'); if (!inside.length) return toast('There are no inside pages yet.');
+  const bl = MIX.bleed * MM, W = pxFor(210 + 2*MIX.bleed);
+  const pdf = await pagesToPdf(inside.map(p => () => renderPagePNG(p, W, true, bl)), say, 210 + 2*MIX.bleed, 280 + 2*MIX.bleed, MIX.bleed);
+  saveBlob(pdf, fileBase() + '-mixam-inside.pdf');
+  toast(`Inside pages PDF saved: ${inside.length} pages at 216 × 286 mm (210 × 280 mm + 3 mm bleed). In Mixam choose the 210 × 280 mm size.`);
+});
+$('#mixCover').onclick = () => mixJob($('#mixCover'), async say => {
+  const front = pages.find(p => p.kind === 'cover'), back = pages.find(p => p.kind === 'back');
+  if (!front) return toast('Add a cover page first (Page ▾ → Add a cover page).');
+  const sp = prompt('Spine width in mm (Mixam shows it in your shopping cart once you pick the paper and page count):', '6'); if (sp == null) return;
+  const spine = Math.max(0, parseFloat(String(sp).replace(',', '.')) || 0), bl = MIX.bleed * MM, pageW = pxFor(210 + 2*MIX.bleed), mmPx = pageW / (210 + 2*MIX.bleed);
+  const W = Math.round((2*MIX.bleed + 420 + spine) * mmPx), H = Math.round((280 + 2*MIX.bleed) * mmPx);
+  const pdf = await pagesToPdf([async () => {
+    const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, W, H);
+    say('back cover'); if (back){ const b = await renderPagePNG(back, pageW, true, bl); x.drawImage(b, 0, 0); b.width = 1; }
+    say('front cover'); const f = await renderPagePNG(front, pageW, true, bl), fx = Math.round((MIX.bleed + 210 + spine - MIX.bleed) * mmPx); x.drawImage(f, fx, 0);
+    // the spine: the colour down the front cover's left edge, so back, spine and front run together
+    const sx0 = Math.round((MIX.bleed + 210) * mmPx), sw = Math.max(0, Math.round(spine * mmPx));
+    if (sw){ const strip = x.getImageData(fx + Math.round(MIX.bleed * mmPx) + 2, 0, 1, H); x.save(); for (let y = 0; y < H; y++){ const i = y * 4; x.fillStyle = `rgb(${strip.data[i]},${strip.data[i+1]},${strip.data[i+2]})`; x.fillRect(sx0, y, sw, 1); } x.restore(); }
+    f.width = 1; return c;
+  }], say, 2*MIX.bleed + 420 + spine, 280 + 2*MIX.bleed, MIX.bleed);
+  saveBlob(pdf, fileBase() + '-mixam-cover.pdf');
+  toast(`Cover PDF saved: back + ${spine} mm spine + front, with 3 mm bleed.${back ? '' : ' There is no back page yet, so the back is white.'}`);
+});
+
 /* Download the whole book as a print-ready PDF, made right here (no print window): 300 dpi, 21 × 28 cm pages, one picture per page. */
-function jpegPdf(list, wPt, hPt){
+function jpegPdf(list, wPt, hPt, bleedMM = 0){
   const enc = new TextEncoder(), parts = [], offs = []; let len = 0;
   const push = v => { const b = typeof v === 'string' ? enc.encode(v) : v; parts.push(b); len += b.length; };
   const obj = (n, body) => { offs[n] = len; push(`${n} 0 obj\n`); body(); push('\nendobj\n'); };
@@ -2870,7 +2955,8 @@ function jpegPdf(list, wPt, hPt){
   obj(1, () => push('<< /Type /Catalog /Pages 2 0 R >>'));
   obj(2, () => push(`<< /Type /Pages /Count ${N} /Kids [${list.map((_, i) => `${3 + 3 * i} 0 R`).join(' ')}] >>`));
   list.forEach((p, i) => { const P = 3 + 3 * i, cs = `q ${f(wPt)} 0 0 ${f(hPt)} 0 0 cm /Im${i} Do Q`;
-    obj(P, () => push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${f(wPt)} ${f(hPt)}] /Resources << /XObject << /Im${i} ${P + 2} 0 R >> >> /Contents ${P + 1} 0 R >>`));
+    const bp = bleedMM * 72 / 25.4, trim = bp ? ` /TrimBox [${f(bp)} ${f(bp)} ${f(wPt - bp)} ${f(hPt - bp)}] /BleedBox [0 0 ${f(wPt)} ${f(hPt)}]` : '';
+    obj(P, () => push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${f(wPt)} ${f(hPt)}]${trim} /Resources << /XObject << /Im${i} ${P + 2} 0 R >> >> /Contents ${P + 1} 0 R >>`));
     obj(P + 1, () => push(`<< /Length ${cs.length} >>\nstream\n${cs}\nendstream`));
     obj(P + 2, () => { push(`<< /Type /XObject /Subtype /Image /Width ${p.w} /Height ${p.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${p.bytes.length} >>\nstream\n`); push(p.bytes); push('\nendstream'); });
   });
