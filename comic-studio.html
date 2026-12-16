@@ -303,7 +303,7 @@ body>.toast{position:fixed;left:16px;right:16px;bottom:16px;margin:0;border-radi
 </style>
 </head>
 <body>
-<div id="appVersion" aria-label="Comic Studio version 1" style="position:fixed;left:6px;bottom:4px;z-index:9999;font:700 11px/1.3 system-ui,sans-serif;background:#141414;color:#fff;padding:2px 8px;border-radius:999px;opacity:.8;pointer-events:none">Comic Studio · v1</div>
+<div id="appVersion" aria-label="Comic Studio version 3" style="position:fixed;left:6px;bottom:4px;z-index:9999;font:700 11px/1.3 system-ui,sans-serif;background:#141414;color:#fff;padding:2px 8px;border-radius:999px;opacity:.8;pointer-events:none">Comic Studio · v3</div>
 
 <header>
   <h1>Comic <span>Studio</span></h1>
@@ -353,7 +353,7 @@ body>.toast{position:fixed;left:16px;right:16px;bottom:16px;margin:0;border-radi
         <div class="edstage" id="edStage">
           <div class="edpage" id="edPage">
             <svg id="edSvg" width="540" height="720" viewBox="0 0 540 720" aria-hidden="true"><defs><pattern id="edDots" width="10" height="10" patternUnits="userSpaceOnUse"><circle cx="5" cy="5" r="1.6" fill="rgba(20,20,20,.13)"/></pattern></defs><g id="gPanels"></g><g id="gCut"></g></svg>
-            <div id="edLayers"></div><div id="edLabels"></div><svg width="540" height="720" viewBox="0 0 540 720" aria-hidden="true" style="pointer-events:none"><g id="gBubbles"></g></svg><div id="edText"></div><div id="edHandles"></div>
+            <div id="edLayers"></div><div id="edLabels"></div><svg width="540" height="720" viewBox="0 0 540 720" aria-hidden="true" style="pointer-events:none"><g id="gBubbles"></g><g id="gGuide"></g></svg><div id="edText"></div><div id="edHandles"></div>
           </div>
         </div>
         <aside class="edside" id="edSide"></aside>
@@ -1735,8 +1735,18 @@ const BT = {
   animal:    {name:'Animal sound',      text:'Woof!',            shape:'fur',     tail:'curve', fill:'#f5e6d3', font:'bangers', big:1.2, K:[1.45,44,1.5,42]},
   muffled:   {name:'Muffled / behind door',text:'Mmph mmph',     shape:'rect',    dash:'6 4', color:'#77707d', italic:true, K:[1.06,30,1.1,26]},
   glitch:    {name:'Glitch / broken',   text:'Sys…tem err…',     shape:'glitch',  tail:'zigzag', fill:'#f0f0ff', font:'mono', color:'#5b2bd6', K:[1.08,36,1.12,28]},
-  shy:       {name:'Shy / quiet',       text:'h-hi…',            shape:'ellipse', tail:'curve', sw:1.6, big:.8, color:'#55505c'}
+  shy:       {name:'Shy / quiet',       text:'h-hi…',            shape:'ellipse', tail:'curve', sw:1.6, big:.8, color:'#55505c'},
+  // arrows that show which way to read the page: no words, just drag, stretch and place them
+  arRight:   {name:'Arrow right',            text:'', arrow:'right', w:120, h:54},
+  arLeft:    {name:'Arrow left',             text:'', arrow:'left',  w:120, h:54},
+  arDown:    {name:'Arrow down',             text:'', arrow:'down',  w:54,  h:120},
+  arUp:      {name:'Arrow up',               text:'', arrow:'up',    w:54,  h:120},
+  arNext:    {name:'Curved: down to the next row (left)',  text:'', arrow:'curveDL', w:150, h:110},
+  arNextR:   {name:'Curved: down and right',               text:'', arrow:'curveDR', w:150, h:110},
+  arRightY:  {name:'Arrow right (yellow)',   text:'', arrow:'right', w:120, h:54, fill:'#ffd43b'},
+  arNextY:   {name:'Curved down to next row (yellow)', text:'', arrow:'curveDL', w:150, h:110, fill:'#ffd43b'}
 };
+const isArrow = type => !!(BT[type] && BT[type].arrow);
 const BUB_TYPES = Object.entries(BT).map(([v, t]) => [v, t.name, t.text]);
 const BUB_TEXT = Object.fromEntries(Object.entries(BT).map(([v, t]) => [v, t.text]));
 const bt = b => BT[b.type] || BT.speech;
@@ -1752,6 +1762,7 @@ function wrapText(text, font, maxW){
 }
 function bGeo(b){
   const T = bt(b), fs = b.fs * (T.big || 1);
+  if (T.arrow){ const w = Math.max(24, b.bw || T.w), h = Math.max(20, b.bh || T.h); return {font: '700 10px sans-serif', fs, lh: 10, lines: [], taW: 1, taH: 1, w, h, kx: 1, px: 0, minH: 20, color: '#141414', stroke: '0'}; }
   const it = T.italic ? 'italic ' : '';
   const font = T.font === 'bangers' ? `${it}400 ${fs}px Bangers, Impact, sans-serif` : T.font === 'mono' ? `${it}700 ${fs}px "Courier New", Courier, monospace` : `${it}700 ${fs}px "Comic Neue", "Comic Sans MS", cursive`;
   const K0 = T.K || [1.36,34,1.38,30], f = T.K ? [.55, .35] : [.4, .2], K = [1 + (K0[0] - 1) * f[0], K0[1] * f[1], 1 + (K0[2] - 1) * f[0], K0[3] * f[1]], lh = Math.round(fs * 1.12);
@@ -1777,6 +1788,7 @@ const roundD = (x0, y0, x1, y1, r) => { const f = n => n.toFixed(1); return `M${
 // Draw steps shared by the editor (SVG), page export (canvas) and the picture buttons.
 function bubbleOps(b){
   const T = bt(b), g = bGeo(b), rx = g.w/2, ry = g.h/2, x = b.x, y = b.y, S = '#141414', ops = [], sw = T.sw || 3.5;
+  if (T.arrow) return {ops: arrowOps(T, x, y, rx, ry, sw), g, hasTip: false};
   const fill = T.fill || '#fff', dash = T.dash || null;
   let shape = null, tail = null, zig = null, hasTip = !!T.tail;
   const tailK = {star: T.inner ? T.inner*.97 : .78, heart: .7, rect: 1, round: 1, screen: 1, cluster: .75, flame: .85, octagon: 1, hexagon: .95, glitch: 1}[T.shape] || 1;
@@ -1869,9 +1881,31 @@ function bubbleOps(b){
   if (D === 'arrow' && (tail || zig)){ const dx = b.tx - x, dy = b.ty - y, len = Math.hypot(dx, dy) || 1, ux = dx/len, uy = dy/len, nx = -uy, ny = ux, L = 16, W = 9; ops.push({d: G.path([[b.tx + ux*6, b.ty + uy*6],[b.tx - ux*L + nx*W, b.ty - uy*L + ny*W],[b.tx - ux*L - nx*W, b.ty - uy*L - ny*W]]), fill: S}); }
   return {ops, g, hasTip};
 }
+// a thick comic arrow that fills its box: straight (right/left/down/up) or curved (from the end of one row down to the next)
+function arrowOps(T, x, y, rx, ry, sw){
+  const S = '#141414', fill = T.fill || '#fff', P = [];
+  const straight = (A, B, t, hw) => { const dx = B[0]-A[0], dy = B[1]-A[1], len = Math.hypot(dx, dy) || 1, ux = dx/len, uy = dy/len, nx = -uy, ny = ux, L = Math.min(len*.45, hw*1.5), base = [B[0]-ux*L, B[1]-uy*L], at = (p, k) => [p[0]+nx*k, p[1]+ny*k];
+    return G.path([at(A, t/2), at(base, t/2), at(base, hw), B, at(base, -hw), at(base, -t/2), at(A, -t/2)]); };
+  const pad = sw;
+  if (T.arrow === 'right' || T.arrow === 'left'){ const t = ry*.85, hw = ry - pad, A = [x - rx + pad, y], B = [x + rx - pad, y];
+    return [{d: T.arrow === 'right' ? straight(A, B, t, hw) : straight(B, A, t, hw), fill, stroke: S, sw}]; }
+  if (T.arrow === 'down' || T.arrow === 'up'){ const t = rx*.85, hw = rx - pad, A = [x, y - ry + pad], B = [x, y + ry - pad];
+    return [{d: T.arrow === 'down' ? straight(A, B, t, hw) : straight(B, A, t, hw), fill, stroke: S, sw}]; }
+  // curved: starts top right (or top left), sweeps down and lands pointing the other way along the bottom
+  const right = T.arrow === 'curveDR', m = right ? -1 : 1, t = Math.min(rx, ry)*.34, hw = t*1.25, L = hw*1.5;
+  const S0 = [x + m*(rx - pad - t/2), y - ry + pad], tip = [x - m*(rx - pad), y + ry - pad - hw], C = [x + m*(rx*.55), y + ry*1.05];
+  let dx = tip[0]-C[0], dy = tip[1]-C[1]; const dl = Math.hypot(dx, dy) || 1; dx /= dl; dy /= dl;
+  const base = [tip[0]-dx*L, tip[1]-dy*L], nx = -dy, ny = dx, curve = `M${S0[0].toFixed(1)},${S0[1].toFixed(1)} Q${C[0].toFixed(1)},${C[1].toFixed(1)} ${base[0].toFixed(1)},${base[1].toFixed(1)}`;
+  const head = G.path([[base[0]+nx*hw, base[1]+ny*hw], tip, [base[0]-nx*hw, base[1]-ny*hw]]);
+  let sx = C[0]-S0[0], sy = C[1]-S0[1]; const sl = Math.hypot(sx, sy) || 1; sx /= sl; sy /= sl;
+  const e1 = [S0[0] - sy*(t/2 + sw/2), S0[1] + sx*(t/2 + sw/2)], e2 = [S0[0] + sy*(t/2 + sw/2), S0[1] - sx*(t/2 + sw/2)];   // close off the tail end
+  return [{d: curve, fill: 'none', stroke: S, sw: t + sw*2}, {d: head, fill, stroke: S, sw}, {d: curve, fill: 'none', stroke: fill, sw: t}, {d: `M${e1[0].toFixed(1)},${e1[1].toFixed(1)} L${e2[0].toFixed(1)},${e2[1].toFixed(1)}`, fill: 'none', stroke: S, sw}];
+}
 const opSVG = o => `<path d="${o.d}" fill="${o.fill || 'none'}"${o.stroke ? ` stroke="${o.stroke}" stroke-width="${o.sw}" stroke-linejoin="round"` : ''}${o.dash ? ` stroke-dasharray="${o.dash}"` : ''}/>`;
 // a small picture of one bubble type, for the bubble buttons
 function bubbleIcon(type){
+  if (isArrow(type)){ const T = BT[type], ops = arrowOps(T, 0, 0, T.w/2, T.h/2, 3.5), p = 8;
+    return `<svg viewBox="${-T.w/2-p} ${-T.h/2-p} ${T.w+2*p} ${T.h+2*p}" aria-hidden="true">${ops.map(opSVG).join('')}</svg>`; }
   const T = BT[type], b = {type, x: 0, y: 0, text: T.text.length > 11 ? T.text.split(' ').slice(0, 2).join(' ') : T.text, fs: 15, tw: 110, tx: -26, ty: 0};
   const g0 = bGeo(b); b.ty = g0.h/2 + 26; b.tx = -g0.w*.22;
   const {ops, g} = bubbleOps(b), pad = 14 + (T.notes ? 18 : 0) + (T.shape === 'scroll' ? 16 : 0) + (T.shape === 'echo' ? 10 : 0);
@@ -2024,7 +2058,7 @@ function renderBubbles(){
     svg += ops.map(opSVG).join('');
     let el = $('#edText').querySelector(`[data-b="${CSS.escape(String(b.id))}"]`);
     if (!el){ el = document.createElement('div'); el.className = 'bub'; el.dataset.b = b.id; el.innerHTML = `<textarea class="bta" aria-label="Bubble text" spellcheck="true" autocorrect="on" id="bta-${esc(b.id)}"></textarea>`; $('#edText').append(el); }
-    const ta = el.firstElementChild, sel = ed.sel === b.id;
+    const ta = el.firstElementChild, sel = ed.sel === b.id; ta.hidden = isArrow(b.type);
     Object.assign(el.style, {left: (b.x - g.w/2) + 'px', top: (b.y - g.h/2) + 'px', width: g.w + 'px', height: g.h + 'px', pointerEvents: 'auto', cursor: ed.editing === b.id ? 'text' : 'move', outline: sel && bt ? '2px dashed #2e6fe8' : 'none'});
     const typing = ed.editing === b.id, shown = typing ? b.text : g.lines.join('\n');   // not typing: exactly the lines the page prints, so no stray empty line
     if (ta.value !== shown && !(document.activeElement === ta && ed.editing === b.id)) ta.value = shown;
@@ -2039,7 +2073,7 @@ function renderBubbles(){
       const QW = 66, QH = 32, tipBelow = hasTip && b.ty > b.y, above = T - QH - 10, below = T + g.h + 10;
       let qy = tipBelow ? (above >= 2 ? above : below) : (below + QH <= PH - 2 ? below : above);
       if (hasTip && Math.abs(b.ty - (qy + QH / 2)) < QH && Math.abs(b.tx - b.x) < QW / 2 + 12) qy = qy === above ? below : above;   // still in the way: other side
-      if (!ed.drag || !['tip', 'move', 'resize'].includes(ed.drag.kind)) hd += `<div class="qbar" data-qbar="${esc(b.id)}" style="left:${Math.max(2, Math.min(PW - QW - 2, b.x - QW / 2))}px;top:${Math.max(2, Math.min(PH - QH - 2, qy))}px">
+      if (!isArrow(b.type) && (!ed.drag || !['tip', 'move', 'resize'].includes(ed.drag.kind))) hd += `<div class="qbar" data-qbar="${esc(b.id)}" style="left:${Math.max(2, Math.min(PW - QW - 2, b.x - QW / 2))}px;top:${Math.max(2, Math.min(PH - QH - 2, qy))}px">
         <button type="button" data-q="smaller" aria-label="Smaller text" title="Smaller text">A−</button><button type="button" data-q="bigger" aria-label="Bigger text" title="Bigger text">A+</button></div>`;
     }
   });
@@ -2076,11 +2110,13 @@ function renderSide(){
     const sb = pg.bubbles.find(b => b.id === ed.sel);
     h = sb ? `<div class="stack" data-qbar="${esc(sb.id)}" style="gap:8px;border:2px solid var(--line);border-radius:6px;padding:10px;margin-bottom:6px">
         <h3 style="margin:0">Selected bubble</h3>
-        <div><label for="sbType">Bubble type</label><select id="sbType" data-q="type">${BUB_TYPES.map(([v,n]) => `<option value="${v}"${v===sb.type?' selected':''}>${esc(n)}</option>`).join('')}</select></div>
-        <div class="row" style="gap:6px;flex-wrap:wrap"><button type="button" class="small fit" data-q="ideas">Ideas for better lines</button><button type="button" class="small fit" data-q="front">Bring to front</button><button type="button" class="small fit" data-q="delete" style="color:#a3241e">Delete</button></div>
+        <div><label for="sbType">${isArrow(sb.type) ? 'Arrow' : 'Bubble type'}</label><select id="sbType" data-q="type">${BUB_TYPES.filter(([v]) => isArrow(v) === isArrow(sb.type)).map(([v,n]) => `<option value="${v}"${v===sb.type?' selected':''}>${esc(n)}</option>`).join('')}</select></div>
+        <div class="row" style="gap:6px;flex-wrap:wrap">${isArrow(sb.type) ? '' : '<button type="button" class="small fit" data-q="ideas">Ideas for better lines</button>'}<button type="button" class="small fit" data-q="front">Bring to front</button><button type="button" class="small fit" data-q="delete" style="color:#a3241e">Delete</button></div>
         <p class="hint" style="margin:0">The Delete key also deletes it.</p></div>` : '';
     h += `<h3>Speech bubbles</h3><p class="hint" style="margin:0">Drag one onto the page, or click to add it in the middle.</p>
-      <div class="tiles">${BUB_TYPES.map(([v,n]) => `<button type="button" draggable="true" data-btype="${v}" title="${esc(n)}" aria-label="${esc(n)}">${iconCache[v] || (iconCache[v] = bubbleIcon(v))}</button>`).join('')}</div>
+      <div class="tiles">${BUB_TYPES.filter(([v]) => !isArrow(v)).map(([v,n]) => `<button type="button" draggable="true" data-btype="${v}" title="${esc(n)}" aria-label="${esc(n)}">${iconCache[v] || (iconCache[v] = bubbleIcon(v))}</button>`).join('')}</div>
+      <h3 style="margin-top:6px">Arrows</h3><p class="hint" style="margin:0">Show which way to read the page. Drag one on, then stretch it with its handles.</p>
+      <div class="tiles">${BUB_TYPES.filter(([v]) => isArrow(v)).map(([v,n]) => `<button type="button" draggable="true" data-btype="${v}" title="${esc(n)}" aria-label="${esc(n)}">${iconCache[v] || (iconCache[v] = bubbleIcon(v))}</button>`).join('')}</div>
       <p class="hint" style="margin:0">Bubbles sit on top of the pictures, so your words are always spelled exactly right.</p>`;
   } else {
     const pn = pg.panels.find(p => p.id === ed.panelSel);
@@ -2335,7 +2371,7 @@ function addTray(files){
 }
 function addBubble(type, x, y){
   const pg = page(); pushHist();
-  const b = {id: uid(), type, x: Math.round(x), y: Math.round(y), tx: Math.round(x - 40), ty: Math.round(y + 110), text: BUB_TEXT[type] || 'Type here', fs: 18, tw: null};
+  const b = {id: uid(), type, x: Math.round(x), y: Math.round(y), tx: Math.round(x - 40), ty: Math.round(y + 110), text: isArrow(type) ? '' : (BUB_TEXT[type] || 'Type here'), fs: 18, tw: null};
   pg.bubbles.push(b); ed.tool = 'bubbles'; ed.sel = b.id; ed.editing = null; saveSoon(); renderEditor();
 }
 function updateImg(pn){
@@ -2349,7 +2385,8 @@ const stage = $('#edStage');
 let lastDown = {key: null, t: 0, x: 0, y: 0};
 function isDouble(key, e){ const now = Date.now(), dbl = lastDown.key === key && now - lastDown.t < 450 && Math.hypot(e.clientX - lastDown.x, e.clientY - lastDown.y) < 10;
   lastDown = dbl ? {key: null, t: 0, x: 0, y: 0} : {key, t: now, x: e.clientX, y: e.clientY}; return dbl; }
-function editBubble(id){ ed.sel = ed.editing = id; renderBubbles(); const ta = document.getElementById('bta-' + id); if (ta){ ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); } }
+function editBubble(id){ const bb = page().bubbles.find(x => x.id === id); if (bb && isArrow(bb.type)) return;   // arrows have no words
+  ed.sel = ed.editing = id; renderBubbles(); const ta = document.getElementById('bta-' + id); if (ta){ ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); } }
 stage.addEventListener('pointerdown', e => {
   if (e.button) return;
   const lay = e.target.closest('.plyr');
@@ -2402,7 +2439,9 @@ stage.addEventListener('pointermove', e => {
   }
   if (d.kind === 'pan'){ const pn = pg.panels.find(x => x.id === d.id); if (!pn?.img) return; const dx = p[0]-d.start[0], dy = p[1]-d.start[1]; if (Math.abs(dx)+Math.abs(dy) > 2) d.moved = true; pn.img.cx = d.img.cx + dx; pn.img.cy = d.img.cy + dy; updateImg(pn); return; }
   const b = pg.bubbles.find(x => String(x.id) === String(d.id)); if (!b) return;
-  if (d.kind === 'move'){ const dx = p[0]-d.start[0], dy = p[1]-d.start[1]; if (Math.abs(dx)+Math.abs(dy) > 3) d.moved = true; Object.assign(b, {x: d.b.x+dx, y: d.b.y+dy, tx: d.b.tx+dx, ty: d.b.ty+dy}); }
+  if (d.kind === 'move'){ let dx = p[0]-d.start[0], dy = p[1]-d.start[1]; if (Math.abs(dx)+Math.abs(dy) > 3) d.moved = true;
+    const sn = e.altKey ? {dx: 0, dy: 0, gx: null, gy: null} : snapBubble(b, d.b.x + dx, d.b.y + dy); dx += sn.dx; dy += sn.dy; showGuides(sn);   // snap; hold Alt to place freely
+    Object.assign(b, {x: d.b.x+dx, y: d.b.y+dy, tx: d.b.tx+dx, ty: d.b.ty+dy}); }
   if (d.kind === 'tip'){ b.tx = p[0]; b.ty = p[1]; }
   if (d.kind === 'resize'){
     // the opposite side stays put; the words re-flow to the new width, and height can't go below what the words need
@@ -2430,6 +2469,7 @@ function endDrag(){
     if (c && Math.hypot(c.x2-c.x1, c.y2-c.y1) > 24){ pushHist(); pg.panels = cutPanels(pg.panels, [c.x1, c.y1], [c.x2, c.y2], false).map(p => { delete p.fresh; return p; }); saveSoon(); }
     renderEditor(); return;
   }
+  showGuides(null);
   if (d.kind === 'move' && !d.moved){ ed.past.pop(); renderBubbles(); return; }
   if (d.kind === 'pan' && !d.moved){ ed.past.pop(); return; }
   if (d.kind === 'layer' && !d.moved){ ed.past.pop(); return; }   // a click just selects; a double-click opens the panel window
@@ -2495,6 +2535,29 @@ $('#edHandles').addEventListener('change', e => {
   const bar = e.target.closest('[data-qbar]'); if (!bar || e.target.dataset.q !== 'type') return;
   const b = page().bubbles.find(x => String(x.id) === bar.dataset.qbar); if (!b) return; pushHist(); b.type = e.target.value; saveSoon(); renderBubbles();
 });
+
+/* snapping text boxes and bubbles while you move them: to the page's centre lines and edges,
+   and to each panel's centre lines and its left, right, top and bottom edges (so its corners too) */
+const SNAP = 6;
+function snapLines(pg){
+  const xs = [{v: PW / 2, k: 'page'}], ys = [{v: PH / 2, k: 'page'}];
+  if (pg.panels.length){ const all = pg.panels.flatMap(p => p.pts); xs.push({v: Math.min(...all.map(q => q[0])), k: 'page'}, {v: Math.max(...all.map(q => q[0])), k: 'page'}); ys.push({v: Math.min(...all.map(q => q[1])), k: 'page'}, {v: Math.max(...all.map(q => q[1])), k: 'page'}); }
+  for (const pn of pg.panels){ const X = pn.pts.map(q => q[0]), Y = pn.pts.map(q => q[1]), x0 = Math.min(...X), x1 = Math.max(...X), y0 = Math.min(...Y), y1 = Math.max(...Y);
+    xs.push({v: x0, k: 'panel'}, {v: (x0 + x1) / 2, k: 'panel'}, {v: x1, k: 'panel'}); ys.push({v: y0, k: 'panel'}, {v: (y0 + y1) / 2, k: 'panel'}, {v: y1, k: 'panel'}); }
+  return {xs, ys};
+}
+function snapBubble(b, x, y){
+  const g = bGeo(b), hw = g.w / 2, hh = g.h / 2, {xs, ys} = snapLines(page());
+  const best = (mine, lines) => { let r = null; for (const m of mine) for (const L of lines){ const dd = L.v - m; if (Math.abs(dd) <= SNAP && (!r || Math.abs(dd) < Math.abs(r.d))) r = {d: dd, at: L.v}; } return r; };
+  const bx = best([x - hw, x, x + hw], xs), by = best([y - hh, y, y + hh], ys);
+  return {dx: bx ? bx.d : 0, dy: by ? by.d : 0, gx: bx && bx.at, gy: by && by.at};
+}
+function showGuides(sn){
+  const el = $('#gGuide'); if (!el) return;
+  if (!sn || (sn.gx == null && sn.gy == null)){ el.innerHTML = ''; return; }
+  const ln = (x1, y1, x2, y2) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#e8352e" stroke-width="1.5" stroke-dasharray="6 4"/>`;
+  el.innerHTML = (sn.gx != null ? ln(sn.gx, 0, sn.gx, PH) : '') + (sn.gy != null ? ln(0, sn.gy, PW, sn.gy) : '');
+}
 
 /* keyboard: undo / redo / delete */
 document.addEventListener('keydown', e => {
@@ -3052,7 +3115,7 @@ Scene: ${prompt}`;
 /* ---------- writing help: polish page, bubble ideas, page rewrites ---------- */
 const BUB_NAME = Object.fromEntries(BUB_TYPES.map(([v,n]) => [v, n.toLowerCase()]));
 function pageScript(pg){
-  const ord = ordered(pg), bubs = pg.bubbles.map(b => ({b, pi: ord.findIndex(p => G.inside(p.pts, [b.x, b.y]))}))
+  const ord = ordered(pg), bubs = pg.bubbles.filter(b => !isArrow(b.type)).map(b => ({b, pi: ord.findIndex(p => G.inside(p.pts, [b.x, b.y]))}))
     .sort((a,c) => (a.pi - c.pi) || (a.b.y - c.b.y) || (a.b.x - c.b.x));
   const bRef = new Map(), pRef = new Map();
   bubs.forEach((x,i) => bRef.set('B' + (i+1), x.b));
@@ -3064,7 +3127,7 @@ function pageScript(pg){
     bubs.forEach((x,j) => { if (x.pi === i) t += `   B${j+1} [${BUB_NAME[x.b.type] || x.b.type} bubble]: "${x.b.text}"\n`; });
   });
   const loose = bubs.filter(x => x.pi < 0); if (loose.length) t += 'Bubbles outside panels:\n' + loose.map(x => `   B${bubs.indexOf(x)+1} [${BUB_NAME[x.b.type] || x.b.type} bubble]: "${x.b.text}"\n`).join('');
-  const prevPg = pages[cur-1]; if (prevPg){ const lines = prevPg.bubbles.map(b => `"${b.text}"`).slice(0, 12); if (lines.length) t += `\nFor story context, the previous page's dialogue was: ${lines.join(' / ')}\n`; }
+  const prevPg = pages[cur-1]; if (prevPg){ const lines = prevPg.bubbles.filter(b => !isArrow(b.type)).map(b => `"${b.text}"`).slice(0, 12); if (lines.length) t += `\nFor story context, the previous page's dialogue was: ${lines.join(' / ')}\n`; }
   return {text: t, bRef, pRef};
 }
 function idOpen(title, body){ $('#idTitle').textContent = title; $('#idBody').innerHTML = body; $('#idFoot').innerHTML = '<button type="submit">Close</button>'; if (!$('#ideasDlg').open) $('#ideasDlg').showModal(); }
