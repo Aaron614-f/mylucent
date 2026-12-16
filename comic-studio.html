@@ -231,6 +231,26 @@ body>.toast{position:fixed;left:16px;right:16px;bottom:16px;margin:0;border-radi
 .edmain{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:22px;align-items:start}
 @media(max-width:1100px){.edmain{grid-template-columns:minmax(0,1fr)}}
 .edstage{position:relative;width:100%;max-width:640px;margin:0 auto;border:4px solid #141414;box-shadow:8px 8px 0 var(--line);background:#fff;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+.edspread{display:flex;align-items:stretch;justify-content:center;gap:0;max-width:640px;margin:0 auto}
+.edspread.on{max-width:none}
+.edspread .sp{display:none}
+.edspread.on .sp{display:block}
+.edspread.on .edstage{flex:1 1 0;max-width:none;margin:0;min-width:0}
+.sphalf{flex:1 1 0;min-width:0;position:relative;border:4px solid #141414;background:#fff;cursor:pointer;padding:0;box-shadow:8px 8px 0 var(--line);border-radius:0;overflow:hidden}
+.sphalf img{display:block;width:100%;height:100%;object-fit:fill;opacity:.92}
+.sphalf:hover img{opacity:1}
+.sphalf .sptag{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);font:800 12px 'Nunito Sans',sans-serif;background:#141414;color:#fff;padding:3px 10px;border-radius:999px;white-space:nowrap}
+.sphalf.empty{display:flex;align-items:center;justify-content:center;background:repeating-linear-gradient(45deg,#fff,#fff 10px,#f4f1ea 10px,#f4f1ea 20px);font:800 14px 'Nunito Sans',sans-serif;color:#141414;text-align:center;padding:20px}
+.spspine{flex:none;border-top:4px solid #141414;border-bottom:4px solid #141414;position:relative}
+.spspine::before,.spspine::after{content:'';position:absolute;top:0;bottom:0;border-left:1px dashed rgba(255,255,255,.75)}
+.spspine::before{left:0}.spspine::after{right:0}
+.spbar{display:none;justify-content:center;align-items:center;gap:10px;flex-wrap:wrap;font:700 13px 'Nunito Sans',sans-serif;margin:14px 0 0}
+.spbar.on{display:flex}
+.spbar input{width:70px}
+.pgwrap.spreadwrap{display:flex;align-items:flex-start;gap:0;padding-right:10px;margin-right:6px;border-right:3px dotted var(--line)}
+.spreadwrap .pthumb .mini{border-right-width:0}
+.spreadwrap .spmini{display:block;width:6px;height:92px;flex:none;border-top:2px solid var(--line);border-bottom:2px solid var(--line)}
+.spreadwrap .pgsub{position:relative}
 .edpage{position:absolute;left:0;top:0;width:540px;height:720px;transform-origin:0 0}
 .edpage svg{position:absolute;left:0;top:0;display:block}
 #edLayers{position:absolute;left:0;top:0;width:540px;height:720px;pointer-events:none}
@@ -311,7 +331,7 @@ body>.toast{position:fixed;left:16px;right:16px;bottom:16px;margin:0;border-radi
 </style>
 </head>
 <body>
-<div id="appVersion" aria-label="Comic Studio version 8" style="position:fixed;left:6px;bottom:4px;z-index:9999;font:700 11px/1.3 system-ui,sans-serif;background:#141414;color:#fff;padding:2px 8px;border-radius:999px;opacity:.8;pointer-events:none">Comic Studio · v8</div>
+<div id="appVersion" aria-label="Comic Studio version 9" style="position:fixed;left:6px;bottom:4px;z-index:9999;font:700 11px/1.3 system-ui,sans-serif;background:#141414;color:#fff;padding:2px 8px;border-radius:999px;opacity:.8;pointer-events:none">Comic Studio · v9</div>
 
 <header>
   <h1>Comic <span>Studio</span></h1>
@@ -368,11 +388,16 @@ body>.toast{position:fixed;left:16px;right:16px;bottom:16px;margin:0;border-radi
           </div></div>
       </div>
       <div class="edmain">
+        <div>
+        <div class="edspread" id="edSpread"><button type="button" class="sp sphalf" id="spLeft"></button><div class="sp spspine" id="spSpineL"></div>
         <div class="edstage" id="edStage">
           <div class="edpage" id="edPage">
             <svg id="edSvg" width="540" height="720" viewBox="0 0 540 720" aria-hidden="true"><defs><pattern id="edDots" width="10" height="10" patternUnits="userSpaceOnUse"><circle cx="5" cy="5" r="1.6" fill="rgba(20,20,20,.13)"/></pattern></defs><g id="gMarksBg"></g><g id="gPanels"></g><g id="gCut"></g></svg>
             <div id="edLayers"></div><div id="edLabels"></div><svg width="540" height="720" viewBox="0 0 540 720" aria-hidden="true" style="pointer-events:none"><g id="gMarks"></g><g id="gBubbles"></g><g id="gGuide"></g><g id="gSafe"></g></svg><div id="edText"></div><div id="edHandles"></div>
           </div>
+        </div>
+        <div class="sp spspine" id="spSpineR"></div><button type="button" class="sp sphalf" id="spRight"></button></div>
+        <div class="spbar" id="spBar"><span>Cover spread: back · spine · front</span><label>Spine <input type="number" id="spineMM" min="0" max="80" step="0.1" inputmode="decimal"> mm</label><span class="hint" style="margin:0">(from your Mixam cart)</span><button type="button" class="small" id="spDl">⬇ Mixam cover PDF</button></div>
         </div>
         <aside class="edside" id="edSide"></aside>
       </div>
@@ -1944,14 +1969,25 @@ new ResizeObserver(edScale).observe($('#edStage'));
 function edPt(e){ const r = $('#edPage').getBoundingClientRect(); return [(e.clientX - r.left) * PW / r.width, (e.clientY - r.top) * PH / r.height]; }
 const panelAt = p => page().panels.find(x => G.inside(x.pts, p));
 
+function stripTile(p, i){
+  return `<button type="button" class="pthumb${i === cur ? ' on' : ''}${p.done ? ' isdone' : ''}" data-pg="${i}" draggable="${p.kind ? 'false' : 'true'}" aria-label="${p.kind === 'cover' ? 'Front cover' : 'Back cover'}${p.done ? ', finished' : ''}"${i === cur ? ' aria-current="page"' : ''}><span class="mini">${thumbs.get(p.id)?.url ? `<img src="${thumbs.get(p.id).url}" alt="">` : ''}</span><span class="no">${p.kind === 'cover' ? 'Front' : 'Back'}</span></button>`;
+}
+function spreadTile(){
+  const ci = pages.findIndex(p => p.kind === 'cover'), bi = pages.findIndex(p => p.kind === 'back'); if (ci < 0) return '';
+  const back = bi >= 0 ? `<div class="pgsub">${stripTile(pages[bi], bi)}<button type="button" class="tickbtn${pages[bi].done ? ' on' : ''}" data-pgdone="${bi}" aria-pressed="${!!pages[bi].done}" aria-label="Tick the back cover as finished" title="Tick as finished">✓</button></div>`
+    : `<button type="button" class="pthumb" id="spMakeBack" aria-label="Make the back cover"><span class="mini" style="display:flex;align-items:center;justify-content:center;font:800 11px 'Nunito Sans',sans-serif;text-align:center">+ Back<br>cover</span><span class="no">Back</span></button>`;
+  return `<div class="pgwrap spreadwrap" title="The cover spread: back, spine and front, printed as one long sheet">${back}<span class="spmini" style="background:${spineCss()}"></span><div class="pgsub">${stripTile(pages[ci], ci)}<button type="button" class="tickbtn${pages[ci].done ? ' on' : ''}" data-pgdone="${ci}" aria-pressed="${!!pages[ci].done}" aria-label="Tick the front cover as finished" title="Tick as finished">✓</button></div></div>`;
+}
 function renderPages(){
-  $('#pages').innerHTML = pages.map((p, i) => `<div class="pgwrap"><button type="button" class="pthumb${i === cur ? ' on' : ''}${p.done ? ' isdone' : ''}" data-pg="${i}" draggable="true" aria-label="${p.kind === 'cover' ? 'Cover' : p.kind === 'back' ? 'Back page' : 'Page ' + (i+1)}${p.done ? ', finished' : ''}"${i === cur ? ' aria-current="page"' : ''}>
+  const hasCover = pages.some(p => p.kind === 'cover');
+  $('#pages').innerHTML = spreadTile() + pages.map((p, i) => (hasCover && p.kind) ? '' : `<div class="pgwrap"><button type="button" class="pthumb${i === cur ? ' on' : ''}${p.done ? ' isdone' : ''}" data-pg="${i}" draggable="true" aria-label="${p.kind === 'cover' ? 'Cover' : p.kind === 'back' ? 'Back page' : 'Page ' + (i+1)}${p.done ? ', finished' : ''}"${i === cur ? ' aria-current="page"' : ''}>
       <span class="mini">${thumbs.get(p.id)?.url ? `<img src="${thumbs.get(p.id).url}" alt="">` : ''}</span><span class="no">${p.kind === 'cover' ? 'Cover' : p.kind === 'back' ? 'Back' : i+1}</span></button><button type="button" class="tickbtn${p.done ? ' on' : ''}" data-pgdone="${i}" aria-pressed="${!!p.done}" aria-label="${p.done ? 'Finished. Click to mark as still needing work' : 'Tick as finished'}" title="${p.done ? 'Finished (click to untick)' : 'Tick as finished'}">✓</button>${pages.length > 1 ? `<button type="button" class="pgdel" data-pgdel="${i}" aria-label="Delete page ${i+1}" title="Delete page ${i+1}">×</button>` : ''}</div>`).join('')
     + `<button type="button" class="addpg" id="addPage" aria-label="Add a page">+<br>Page</button>`
     + `<span class="donecount" title="Pages ticked as finished">✓ ${pages.filter(p => p.done).length} of ${pages.length} finished</span>`;
   const dn = $('#pageDone'), isDone = !!page().done; dn.classList.toggle('yes', isDone); dn.setAttribute('aria-pressed', isDone); dn.textContent = isDone ? '✓ Finished' : 'Mark finished';
   dn.title = isDone ? 'Finished. Click to mark it as still needing work.' : 'Tick this page when it’s finished';
   $('#pageTitle').textContent = page().kind === 'cover' ? 'Cover' : page().kind === 'back' ? 'Back page' : `Page ${cur+1} of ${pages.length}`;
+  if (page().kind) $('#pageTitle').textContent = 'Cover spread · ' + (page().kind === 'cover' ? 'front' : 'back');
   const onBack = page().kind === 'back'; $('#backCover').textContent = onBack ? '▮ Recolour: continue the cover\'s colours' : '▮ Back page: continue the cover\'s colours'; $('#backRandom').textContent = onBack ? '▮ Recolour: another random colour' : '▮ Back page: random colour';
   $('#delPage').disabled = pages.length < 2;
   if (ed.pageId !== page().id){ ed.pageId = page().id; ed.past = []; ed.future = []; ed.sel = ed.editing = ed.panelSel = ed.laySel = null; $('#edText').innerHTML = ''; }
@@ -1959,6 +1995,54 @@ function renderPages(){
   const on = $('#pages .pthumb.on'); if (on) on.scrollIntoView({block: 'nearest', inline: 'nearest'});
   thumbsSoon(0);
 }
+/* ---------- the cover spread: back + spine + front side by side, as Mixam prints it ---------- */
+let spineCols = null, spineKey = '';
+function spineCss(){ return spineCols ? `linear-gradient(to bottom, ${spineCols.map((c, i) => `${c} ${(i / (spineCols.length - 1) * 100).toFixed(1)}%`).join(',')})` : '#141414'; }
+const spineMM = () => { const v = parseFloat(book.spine); return isFinite(v) && v >= 0 ? v : 6; };
+const spreadImgs = new Map();   // page id -> {key, url}
+async function spreadImg(pg){ const key = thumbKey(pg), had = spreadImgs.get(pg.id); if (had && had.key === key) return had.url;
+  const url = await renderPagePNG(pg, 760); spreadImgs.set(pg.id, {key, url}); return url; }
+async function spineFrom(front){
+  const key = thumbKey(front); if (spineKey === key && spineCols) return; spineKey = key;
+  try { const c = await renderPagePNG(front, 120, true), x = c.getContext('2d'), d = x.getImageData(0, 0, 3, c.height).data, n = 16, out = [];
+    for (let b = 0; b < n; b++){ let r = 0, g = 0, bl = 0, k = 0; const y0 = Math.floor(b * c.height / n), y1 = Math.floor((b + 1) * c.height / n);
+      for (let y = y0; y < y1; y++) for (let xx = 0; xx < 3; xx++){ const i = (y * 3 + xx) * 4; r += d[i]; g += d[i+1]; bl += d[i+2]; k++; }
+      out.push(`rgb(${Math.round(r/k)},${Math.round(g/k)},${Math.round(bl/k)})`); }
+    spineCols = out; } catch { spineCols = null; }
+}
+let spreadT = null, spreadRun = 0;
+function renderSpread(){
+  const pg = page(), on = !!(pg && (pg.kind === 'cover' || pg.kind === 'back'));
+  $('#edSpread').classList.toggle('on', on); $('#spBar').classList.toggle('on', on);
+  if (!on){ edScale(); return; }
+  if (document.activeElement !== $('#spineMM')) $('#spineMM').value = spineMM();
+  const front = pages.find(p => p.kind === 'cover'), back = pages.find(p => p.kind === 'back'), editFront = pg.kind === 'cover';
+  const L = $('#spLeft'), R = $('#spRight'); L.hidden = !editFront; R.hidden = editFront; $('#spSpineL').hidden = !editFront; $('#spSpineR').hidden = editFront;
+  const other = editFront ? back : front, box = editFront ? L : R;
+  // the spine is drawn to scale: its width compared with the 210 mm page
+  const w = $('#edStage').clientWidth || 300, sw = Math.max(4, Math.round(w * spineMM() / 210));
+  for (const el of [$('#spSpineL'), $('#spSpineR')]){ el.style.width = sw + 'px'; el.style.background = spineCss(); }
+  box.style.aspectRatio = `${PW + 8} / ${PH + 8}`;
+  if (!other){ box.classList.add('empty'); box.innerHTML = editFront ? '+ Make the back cover<br><span style="font-weight:600;font-size:12px">continuing the front cover’s colours</span>' : '+ Add a front cover'; box.dataset.go = editFront ? 'makeback' : 'makecover'; }
+  else { box.classList.remove('empty'); box.dataset.go = String(pages.indexOf(other)); if (!box.querySelector('img')) box.innerHTML = `<img alt=""><span class="sptag">${editFront ? 'Back cover · click to edit' : 'Front cover · click to edit'}</span>`;
+    box.querySelector('.sptag').textContent = editFront ? 'Back cover · click to edit' : 'Front cover · click to edit'; }
+  edScale();
+  clearTimeout(spreadT); const run = ++spreadRun;
+  spreadT = setTimeout(async () => {
+    try {
+      if (front){ await spineFrom(front); if (run !== spreadRun) return; for (const el of [$('#spSpineL'), $('#spSpineR')]) el.style.background = spineCss(); document.querySelectorAll('.spmini').forEach(el => el.style.background = spineCss()); }
+      if (other){ const url = await spreadImg(other); if (run !== spreadRun) return; const im = box.querySelector('img'); if (im && im.getAttribute('src') !== url) im.src = url; }
+    } catch (e){ console.warn('spread', e); }
+  }, 120);
+}
+for (const id of ['#spLeft', '#spRight']) $(id).onclick = e => { const go = e.currentTarget.dataset.go;
+  if (go === 'makeback') return $('#backCover').click();
+  if (go === 'makecover') return $('#addCover').click();
+  const i = +go; if (isFinite(i) && pages[i]){ cur = i; ls.set('cs.cur', cur); hidePeek(); renderPages(); } };
+$('#spineMM').oninput = () => { const v = parseFloat(String($('#spineMM').value).replace(',', '.')); if (isFinite(v) && v >= 0 && v <= 80){ book.spine = v; saveBook(); renderSpread(); } };
+$('#spDl').onclick = () => $('#mixCover').click();
+document.addEventListener('click', e => { if (e.target.closest('#spMakeBack')){ const ci = pages.findIndex(p => p.kind === 'cover'); if (ci >= 0){ cur = ci; } $('#backCover').click(); } });
+
 /* small pictures of every page, for the page strip */
 const thumbs = new Map();   // page id -> {key, url}
 const thumbKey = pg => JSON.stringify([(pg.marks || []).map(m => [m.kind, m.x1, m.y1, m.x2, m.y2, m.color, m.w, m.dash]), (pg.layers || []).map(l => [String(l.src).slice(-40), l.x, l.y, l.h, l.flip]), pg.gutter, pg.panels.map(pn => [pn.pts, (srcOf(pn) || '').slice(-60), pn.img && [pn.img.cx, pn.img.cy, pn.img.s]]), pg.bubbles.map(b => [b.x, b.y, b.text, b.type, b.bw, b.bh, b.tx, b.ty])]);
@@ -2022,7 +2106,7 @@ $('#pages').addEventListener('drop', async e => {
   if (!b) return; const to = +b.dataset.pg; if (to === from) return;
   const curPg = page(), [moved] = pages.splice(from, 1); pages.splice(to, 0, moved); cur = pages.indexOf(curPg); await reorder(); renderPages();
 });
-function renderEditor(){ edScale(); renderPanels(); renderLayers(); renderCut(); renderMarks(); renderSafe(); renderBubbles(); renderSide(); renderTools(); thumbsSoon(); }
+function renderEditor(){ renderSpread(); renderPanels(); renderLayers(); renderCut(); renderMarks(); renderSafe(); renderBubbles(); renderSide(); renderTools(); thumbsSoon(); }
 const renderPaper = () => renderEditor(); // older code calls this name
 
 function renderTools(){
@@ -2929,7 +3013,8 @@ $('#mixInside').onclick = () => mixJob($('#mixInside'), async say => {
 $('#mixCover').onclick = () => mixJob($('#mixCover'), async say => {
   const front = pages.find(p => p.kind === 'cover'), back = pages.find(p => p.kind === 'back');
   if (!front) return toast('Add a cover page first (Page ▾ → Add a cover page).');
-  const sp = prompt('Spine width in mm (Mixam shows it in your shopping cart once you pick the paper and page count):', '6'); if (sp == null) return;
+  const sp = prompt('Spine width in mm (Mixam shows it in your shopping cart once you pick the paper and page count):', String(spineMM())); if (sp == null) return;
+  { const v = parseFloat(String(sp).replace(',', '.')); if (isFinite(v) && v >= 0){ book.spine = v; saveBook(); if ($('#spineMM')) $('#spineMM').value = v; } }
   const spine = Math.max(0, parseFloat(String(sp).replace(',', '.')) || 0), bl = MIX.bleed * MM, pageW = pxFor(210 + 2*MIX.bleed), mmPx = pageW / (210 + 2*MIX.bleed);
   const W = Math.round((2*MIX.bleed + 420 + spine) * mmPx), H = Math.round((280 + 2*MIX.bleed) * mmPx);
   const pdf = await pagesToPdf([async () => {
