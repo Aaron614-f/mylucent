@@ -303,7 +303,7 @@ body>.toast{position:fixed;left:16px;right:16px;bottom:16px;margin:0;border-radi
 </style>
 </head>
 <body>
-<div id="appVersion" aria-label="Comic Studio version 3" style="position:fixed;left:6px;bottom:4px;z-index:9999;font:700 11px/1.3 system-ui,sans-serif;background:#141414;color:#fff;padding:2px 8px;border-radius:999px;opacity:.8;pointer-events:none">Comic Studio · v3</div>
+<div id="appVersion" aria-label="Comic Studio version 4" style="position:fixed;left:6px;bottom:4px;z-index:9999;font:700 11px/1.3 system-ui,sans-serif;background:#141414;color:#fff;padding:2px 8px;border-radius:999px;opacity:.8;pointer-events:none">Comic Studio · v4</div>
 
 <header>
   <h1>Comic <span>Studio</span></h1>
@@ -2009,7 +2009,7 @@ function renderTools(){
   $('#edStage').style.cursor = ed.tool === 'slice' || ed.tool === 'join' ? 'crosshair' : 'default';
   $('#edHint').textContent = {
     panels: 'Click a panel to select it · double-click to open it and draw · once selected, drag its picture to move it and scroll to zoom · click a bubble to work on bubbles.',
-    slice: 'Press and drag across the page to cut. Hold Shift for a straight line. Only panels your line touches get cut.',
+    slice: 'Draw a dividing line, adjust it (it snaps to the page and panels), then click Cut. Shift keeps it straight, Alt stops snapping. Only panels your line crosses get cut.',
     join: 'Press on a panel and drag into the panel next to it to join them into one. The panel you start on keeps its picture.',
     cast: 'Drag a person from the right onto the page · drag to move · once selected, scroll over them to make them bigger or smaller · Delete removes them.',
     bubbles: 'Drag a bubble from the right onto the page. Drag to move · double-click to type · blue corners stretch · red dot aims the tail · Delete removes it.'
@@ -2045,8 +2045,8 @@ function renderCut(){
     h += `<line x1="${j.a[0]}" y1="${j.a[1]}" x2="${j.b[0]}" y2="${j.b[1]}" stroke="#2e6fe8" stroke-width="4" stroke-linecap="round"/><circle cx="${j.a[0]}" cy="${j.a[1]}" r="7" fill="#2e6fe8" stroke="#fff" stroke-width="3"/><circle cx="${j.b[0]}" cy="${j.b[1]}" r="7" fill="${B && !U ? '#e8352e' : '#2e6fe8'}" stroke="#fff" stroke-width="3"/>`;
     $('#gCut').innerHTML = h; return;
   }
-  const c = ed.cut;
-  $('#gCut').innerHTML = c && Math.hypot(c.x2-c.x1, c.y2-c.y1) > 6 ? `<line x1="${c.x1}" y1="${c.y1}" x2="${c.x2}" y2="${c.y2}" stroke="#2e6fe8" stroke-width="4" stroke-dasharray="10 8" stroke-linecap="round"/><circle cx="${c.x1}" cy="${c.y1}" r="7" fill="#2e6fe8" stroke="#fff" stroke-width="3"/><circle cx="${c.x2}" cy="${c.y2}" r="7" fill="#2e6fe8" stroke="#fff" stroke-width="3"/>` : '';
+  const c = ed.cut, r = ed.cutReady ? 9 : 7;
+  $('#gCut').innerHTML = c && Math.hypot(c.x2-c.x1, c.y2-c.y1) > 6 ? `${ed.cutReady ? `<line x1="${c.x1}" y1="${c.y1}" x2="${c.x2}" y2="${c.y2}" stroke="rgba(255,255,255,.85)" stroke-width="9" stroke-linecap="round"/>` : ''}<line x1="${c.x1}" y1="${c.y1}" x2="${c.x2}" y2="${c.y2}" stroke="#2e6fe8" stroke-width="4" stroke-dasharray="${ed.cutReady ? '0' : '10 8'}" stroke-linecap="round" style="cursor:move"/><circle cx="${c.x1}" cy="${c.y1}" r="${r}" fill="#2e6fe8" stroke="#fff" stroke-width="3"/><circle cx="${c.x2}" cy="${c.y2}" r="${r}" fill="#2e6fe8" stroke="#fff" stroke-width="3"/>${ed.cutReady ? `<circle cx="${(c.x1+c.x2)/2}" cy="${(c.y1+c.y2)/2}" r="6" fill="#fff" stroke="#2e6fe8" stroke-width="3"/>` : ''}` : '';
 }
 function renderBubbles(){
   const pg = page(), bt = ed.tool === 'bubbles';
@@ -2097,7 +2097,9 @@ let lastSide = '';
 function renderSide(){
   const pg = page(); let h = '';
   if (ed.tool === 'slice'){
-    h = `<h3>Slice the page</h3><p class="hint" style="margin:0">Drag a line across the page to cut panels at any angle.</p>
+    h = `<h3>Slice the page</h3><p class="hint" style="margin:0">Draw a dividing line across the page. It snaps to the page’s middle and edges, and to every panel’s edges, middles and corners. Then drag its ends or the line itself to adjust it, and cut.</p>
+      ${ed.cutReady ? `<div class="row" style="gap:6px"><button type="button" class="primary" id="cutGo">✂ Cut along the line</button><button type="button" class="fit" id="cutNo">Cancel</button></div><p class="hint" style="margin:0">Enter cuts · Esc cancels · Shift keeps it straight · Alt turns off snapping</p>` : ''}
+      <label style="display:flex;gap:8px;align-items:center;margin:0;font-weight:600"><input type="checkbox" id="quickCut" ${ed.quickCut ? 'checked' : ''} style="width:18px;height:18px"> Cut as soon as I let go</label>
       <label for="edGutter" style="margin:0">Gap between panels: ${pg.gutter}px</label><input type="range" id="edGutter" min="4" max="30" value="${pg.gutter}" style="accent-color:#e8352e;padding:0">
       <h3 style="margin-top:6px">Start from a layout</h3><p class="hint" style="margin:0">Replaces this page's panels (pictures and bubbles stay in your tray).</p>
       <div class="laybtns">${Object.entries(LAYOUTS).map(([k,l]) => `<button type="button" class="lay" data-lay="${k}" title="${l.name}" aria-label="${l.name}">${l.rows.map(([n]) => `<span class="r">${'<i></i>'.repeat(n)}</span>`).join('')}</button>`).join('')}</div>`;
@@ -2307,7 +2309,7 @@ $('#writePop').addEventListener('click', () => { $('#writePop').hidden = true; }
 $('#pageMenu').onclick = e => { e.stopPropagation(); const p = $('#pagePop'); p.hidden = !p.hidden; $('#pageMenu').setAttribute('aria-expanded', !p.hidden); };
 document.addEventListener('click', e => { if (!e.target.closest('#pagePop') && !e.target.closest('#pageMenu')) $('#pagePop').hidden = true; });
 $('#edTools').onclick = e => {
-  const t = e.target.closest('[data-tool]'); if (t){ ed.tool = t.dataset.tool; ed.sel = ed.editing = null; if (ed.tool !== 'panels') ed.panelSel = null; renderEditor(); }
+  const t = e.target.closest('[data-tool]'); if (t){ ed.tool = t.dataset.tool; ed.sel = ed.editing = null; ed.cut = null; ed.cutReady = false; if (ed.tool !== 'panels') ed.panelSel = null; renderEditor(); }
 };
 function restore(snap){ const pg = page(); pg.panels = snap.panels; pg.bubbles = snap.bubbles; pg.gutter = snap.gutter; pg.layers = snap.layers || []; ed.laySel = null; ed.sel = ed.editing = ed.panelSel = null; $('#edText').innerHTML = ''; saveSoon(); renderEditor(); }
 $('#edUndo').onclick = () => { if (!ed.past.length) return; ed.future.push(snapPage(page())); restore(ed.past.pop()); };
@@ -2416,7 +2418,15 @@ stage.addEventListener('pointerdown', e => {
     if (ed.sel !== b.id){ ed.sel = b.id; ed.editing = null; renderBubbles(); }
     return;
   }
-  if (ed.tool === 'slice'){ e.preventDefault(); stage.setPointerCapture(e.pointerId); ed.drag = {kind: 'slice', a: p}; ed.cut = {x1: p[0], y1: p[1], x2: p[0], y2: p[1]}; return; }
+  if (ed.tool === 'slice'){ e.preventDefault(); stage.setPointerCapture(e.pointerId);
+    const c = ed.cut, R = 14 / edK();
+    if (c && ed.cutReady){
+      if (Math.hypot(p[0]-c.x1, p[1]-c.y1) < R){ ed.drag = {kind: 'cutEnd', which: 1}; return; }
+      if (Math.hypot(p[0]-c.x2, p[1]-c.y2) < R){ ed.drag = {kind: 'cutEnd', which: 2}; return; }
+      if (segDist(p, [c.x1, c.y1], [c.x2, c.y2]) < R){ ed.drag = {kind: 'cutMove', start: p, c: {...c}}; return; }
+    }
+    const a = e.altKey ? p : snapPt(p).p; ed.cutReady = false;
+    ed.drag = {kind: 'slice', a}; ed.cut = {x1: a[0], y1: a[1], x2: a[0], y2: a[1]}; return; }
   if (ed.tool === 'join'){ const from = panelAt(p); if (!from) return; e.preventDefault(); stage.setPointerCapture(e.pointerId); ed.drag = {kind: 'join'}; ed.join = {from: from.id, a: p, b: p, to: null}; renderCut(); return; }
   const pn = panelAt(p);
   if (ed.tool === 'bubbles'){ ed.sel = ed.editing = null; renderBubbles(); if (!pn) return; ed.tool = 'panels'; renderTools(); renderSide(); }   // a click on a panel goes to the panel
@@ -2433,9 +2443,21 @@ stage.addEventListener('pointermove', e => {
   const pg = page();
   if (d.kind === 'layer'){ const L = (pg.layers || []).find(l => l.id === d.id); if (!L) return; const dx = p[0] - d.start[0], dy = p[1] - d.start[1]; if (Math.abs(dx) + Math.abs(dy) > 2) d.moved = true; L.x = d.x0 + dx; L.y = d.y0 + dy; updateLayer(L); return; }
   if (d.kind === 'join'){ const over = panelAt(p); ed.join.b = p; ed.join.to = over && over.id !== ed.join.from ? over.id : null; renderCut(); return; }
-  if (d.kind === 'slice'){
-    if (e.shiftKey){ if (Math.abs(p[0]-d.a[0]) > Math.abs(p[1]-d.a[1])) p[1] = d.a[1]; else p[0] = d.a[0]; }
-    ed.cut = {x1: d.a[0], y1: d.a[1], x2: p[0], y2: p[1]}; renderCut(); renderPanels(); return;
+  if (d.kind === 'slice' || d.kind === 'cutEnd'){
+    const fixed = d.kind === 'slice' ? d.a : d.which === 1 ? [ed.cut.x2, ed.cut.y2] : [ed.cut.x1, ed.cut.y1];
+    let q = p, sn = {gx: null, gy: null};
+    if (!e.altKey){ const r = snapPt(p); q = r.p; sn = r; }                      // snap the end to page / panel lines and corners
+    if (e.shiftKey){ if (Math.abs(q[0]-fixed[0]) > Math.abs(q[1]-fixed[1])) q = [q[0], fixed[1]]; else q = [fixed[0], q[1]]; }
+    showGuides(sn);
+    ed.cut = d.kind === 'cutEnd' && d.which === 1 ? {x1: q[0], y1: q[1], x2: fixed[0], y2: fixed[1]} : {x1: fixed[0], y1: fixed[1], x2: q[0], y2: q[1]};
+    renderCut(); renderPanels(); return;
+  }
+  if (d.kind === 'cutMove'){
+    let dx = p[0]-d.start[0], dy = p[1]-d.start[1]; const c0 = d.c, sn = {gx: null, gy: null};
+    if (!e.altKey){ const {xs, ys} = snapLines(pg), best = (vals, lines) => { let r = null; for (const v of vals) for (const L of lines){ const dd = L.v - v; if (Math.abs(dd) <= SNAP && (!r || Math.abs(dd) < Math.abs(r.d))) r = {d: dd, at: L.v}; } return r; };
+      const bx = best([c0.x1 + dx, c0.x2 + dx, (c0.x1 + c0.x2)/2 + dx], xs), by = best([c0.y1 + dy, c0.y2 + dy, (c0.y1 + c0.y2)/2 + dy], ys);
+      if (bx){ dx += bx.d; sn.gx = bx.at; } if (by){ dy += by.d; sn.gy = by.at; } }
+    showGuides(sn); ed.cut = {x1: c0.x1 + dx, y1: c0.y1 + dy, x2: c0.x2 + dx, y2: c0.y2 + dy}; renderCut(); renderPanels(); return;
   }
   if (d.kind === 'pan'){ const pn = pg.panels.find(x => x.id === d.id); if (!pn?.img) return; const dx = p[0]-d.start[0], dy = p[1]-d.start[1]; if (Math.abs(dx)+Math.abs(dy) > 2) d.moved = true; pn.img.cx = d.img.cx + dx; pn.img.cy = d.img.cy + dy; updateImg(pn); return; }
   const b = pg.bubbles.find(x => String(x.id) === String(d.id)); if (!b) return;
@@ -2464,10 +2486,11 @@ function endDrag(){
     if (j && j.to) joinPanels(pg, j.from, j.to);
     return;
   }
-  if (d.kind === 'slice'){
-    const c = ed.cut; ed.cut = null;
-    if (c && Math.hypot(c.x2-c.x1, c.y2-c.y1) > 24){ pushHist(); pg.panels = cutPanels(pg.panels, [c.x1, c.y1], [c.x2, c.y2], false).map(p => { delete p.fresh; return p; }); saveSoon(); }
-    renderEditor(); return;
+  if (d.kind === 'slice' || d.kind === 'cutEnd' || d.kind === 'cutMove'){
+    showGuides(null); const c = ed.cut;
+    if (!c || Math.hypot(c.x2-c.x1, c.y2-c.y1) <= 24){ ed.cut = null; ed.cutReady = false; renderEditor(); return; }
+    if (ed.quickCut) { doCut(); return; }
+    ed.cutReady = true; renderCut(); renderPanels(); renderSide(); return;
   }
   showGuides(null);
   if (d.kind === 'move' && !d.moved){ ed.past.pop(); renderBubbles(); return; }
@@ -2552,6 +2575,24 @@ function snapBubble(b, x, y){
   const bx = best([x - hw, x, x + hw], xs), by = best([y - hh, y, y + hh], ys);
   return {dx: bx ? bx.d : 0, dy: by ? by.d : 0, gx: bx && bx.at, gy: by && by.at};
 }
+// a slice end: snaps across and down on its own, so it lands on corners where two lines meet
+function snapPt(p){
+  const {xs, ys} = snapLines(page()), near = (v, lines) => { let r = null; for (const L of lines){ const dd = L.v - v; if (Math.abs(dd) <= SNAP * 1.4 && (!r || Math.abs(dd) < Math.abs(r.d))) r = {d: dd, at: L.v}; } return r; };
+  const bx = near(p[0], xs), by = near(p[1], ys);
+  return {p: [bx ? bx.at : p[0], by ? by.at : p[1]], gx: bx && bx.at, gy: by && by.at};
+}
+const segDist = (p, a, b) => { const dx = b[0]-a[0], dy = b[1]-a[1], l2 = dx*dx + dy*dy || 1, t = Math.max(0, Math.min(1, ((p[0]-a[0])*dx + (p[1]-a[1])*dy)/l2)); return Math.hypot(a[0]+dx*t-p[0], a[1]+dy*t-p[1]); };
+const edK = () => ($('#edStage').getBoundingClientRect().width / PW) || 1;
+function doCut(){
+  const c = ed.cut, pg = page(); ed.cut = null; ed.cutReady = false;
+  if (c && Math.hypot(c.x2-c.x1, c.y2-c.y1) > 24){ pushHist(); pg.panels = cutPanels(pg.panels, [c.x1, c.y1], [c.x2, c.y2], false).map(p => { delete p.fresh; return p; }); saveSoon(); }
+  renderEditor();
+}
+function cancelCut(){ ed.cut = null; ed.cutReady = false; renderEditor(); }
+$('#edSide').addEventListener('click', e => { if (e.target.id === 'cutGo') doCut(); if (e.target.id === 'cutNo') cancelCut(); });
+$('#edSide').addEventListener('change', e => { if (e.target.id === 'quickCut') ed.quickCut = e.target.checked; });
+document.addEventListener('keydown', e => { if (ed.tool !== 'slice' || !ed.cutReady || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '')) return;
+  if (e.key === 'Enter'){ e.preventDefault(); doCut(); } if (e.key === 'Escape'){ e.preventDefault(); cancelCut(); } });
 function showGuides(sn){
   const el = $('#gGuide'); if (!el) return;
   if (!sn || (sn.gx == null && sn.gy == null)){ el.innerHTML = ''; return; }
