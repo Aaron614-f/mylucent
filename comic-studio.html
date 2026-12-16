@@ -257,6 +257,11 @@ body>.toast{position:fixed;left:16px;right:16px;bottom:16px;margin:0;border-radi
 .voicelist .vr{display:grid;grid-template-columns:1fr auto 1fr auto;gap:6px;align-items:center}
 .voicelist input{height:32px;min-height:32px;font-size:13px;padding:0 8px}
 .voicelist button{min-height:32px;height:32px;padding:0 10px;font-size:12.5px}
+.swatches{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.swatches .sw{width:30px;height:30px;min-height:30px;padding:0;border:2px solid #141414;border-radius:6px;box-shadow:none}
+.swatches .sw.on{outline:3px solid #2e6fe8;outline-offset:2px}
+.swatches input[type=color]{width:38px;height:32px;padding:0;border:2px solid #141414;border-radius:6px;background:#fff}
+.seg2{display:flex;gap:6px}.seg2 button{flex:1}
 .qbar{position:absolute;display:flex;gap:3px;padding:3px;background:#141414;border-radius:7px;z-index:4;white-space:nowrap}
 .qbar button,.qbar select{min-height:26px;height:26px;border:0;border-radius:5px;background:#fff;color:#141414;font:800 12px "Nunito Sans",sans-serif;padding:0 6px;box-shadow:none;width:auto;line-height:1}
 .qbar select{max-width:96px;padding:0 2px}
@@ -303,7 +308,7 @@ body>.toast{position:fixed;left:16px;right:16px;bottom:16px;margin:0;border-radi
 </style>
 </head>
 <body>
-<div id="appVersion" aria-label="Comic Studio version 4" style="position:fixed;left:6px;bottom:4px;z-index:9999;font:700 11px/1.3 system-ui,sans-serif;background:#141414;color:#fff;padding:2px 8px;border-radius:999px;opacity:.8;pointer-events:none">Comic Studio · v4</div>
+<div id="appVersion" aria-label="Comic Studio version 5" style="position:fixed;left:6px;bottom:4px;z-index:9999;font:700 11px/1.3 system-ui,sans-serif;background:#141414;color:#fff;padding:2px 8px;border-radius:999px;opacity:.8;pointer-events:none">Comic Studio · v5</div>
 
 <header>
   <h1>Comic <span>Studio</span></h1>
@@ -327,6 +332,7 @@ body>.toast{position:fixed;left:16px;right:16px;bottom:16px;margin:0;border-radi
         <button type="button" class="tool" data-tool="panels"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 17l-5-5-9 8"/></svg>Panels</button>
         <button type="button" class="tool" data-tool="slice"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.1 8.1L20 20M8.1 15.9L20 4"/></svg>Slice</button>
         <button type="button" class="tool" data-tool="join" title="Join two panels into one"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5" width="8" height="14" rx="1.5"/><rect x="13.5" y="5" width="8" height="14" rx="1.5"/><path d="M8 12h8M13.5 9.5L16 12l-2.5 2.5"/></svg>Join</button>
+        <button type="button" class="tool" data-tool="marks" title="Divider lines and colour blocks (doesn't cut)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 21L21 3" stroke-width="3"/><path d="M3 3h18v0L3 21z" fill="currentColor" opacity=".25" stroke="none"/></svg>Lines</button>
         <button type="button" class="tool" data-tool="cast"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="7" r="3"/><circle cx="16" cy="8" r="2.5"/><path d="M2 21v-2a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v2"/><path d="M15 14h1.5a4.5 4.5 0 0 1 4.5 4.5V21"/></svg>Cast</button>
         <button type="button" class="tool" data-tool="bubbles"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v10H10l-5 4v-4H4z"/></svg>Bubbles</button>
         </div>
@@ -352,8 +358,8 @@ body>.toast{position:fixed;left:16px;right:16px;bottom:16px;margin:0;border-radi
       <div class="edmain">
         <div class="edstage" id="edStage">
           <div class="edpage" id="edPage">
-            <svg id="edSvg" width="540" height="720" viewBox="0 0 540 720" aria-hidden="true"><defs><pattern id="edDots" width="10" height="10" patternUnits="userSpaceOnUse"><circle cx="5" cy="5" r="1.6" fill="rgba(20,20,20,.13)"/></pattern></defs><g id="gPanels"></g><g id="gCut"></g></svg>
-            <div id="edLayers"></div><div id="edLabels"></div><svg width="540" height="720" viewBox="0 0 540 720" aria-hidden="true" style="pointer-events:none"><g id="gBubbles"></g><g id="gGuide"></g></svg><div id="edText"></div><div id="edHandles"></div>
+            <svg id="edSvg" width="540" height="720" viewBox="0 0 540 720" aria-hidden="true"><defs><pattern id="edDots" width="10" height="10" patternUnits="userSpaceOnUse"><circle cx="5" cy="5" r="1.6" fill="rgba(20,20,20,.13)"/></pattern></defs><g id="gMarksBg"></g><g id="gPanels"></g><g id="gCut"></g></svg>
+            <div id="edLayers"></div><div id="edLabels"></div><svg width="540" height="720" viewBox="0 0 540 720" aria-hidden="true" style="pointer-events:none"><g id="gMarks"></g><g id="gBubbles"></g><g id="gGuide"></g></svg><div id="edText"></div><div id="edHandles"></div>
           </div>
         </div>
         <aside class="edside" id="edSide"></aside>
@@ -1917,7 +1923,7 @@ function bubbleIcon(type){
 /* ---------- page editor ---------- */
 const ed = {tool: 'panels', cut: null, sel: null, editing: null, panelSel: null, laySel: null, past: [], future: [], drag: null, pageId: null};
 let tray = []; // pictures you uploaded: [{id, src}]
-function snapPage(pg){ return {panels: pg.panels.map(p => ({...p, img: p.img && {...p.img}})), bubbles: pg.bubbles.map(b => ({...b})), gutter: pg.gutter, layers: (pg.layers || []).map(l => ({...l}))}; }
+function snapPage(pg){ return {marks: (pg.marks || []).map(m => ({...m})), panels: pg.panels.map(p => ({...p, img: p.img && {...p.img}})), bubbles: pg.bubbles.map(b => ({...b})), gutter: pg.gutter, layers: (pg.layers || []).map(l => ({...l}))}; }
 function pushHist(){ ed.past.push(snapPage(page())); if (ed.past.length > 60) ed.past.shift(); ed.future = []; }
 let saveT = null;
 function saveSoon(){ const pg = page(); clearTimeout(saveT); saveT = setTimeout(() => savePage(pg), 400); }
@@ -1942,7 +1948,7 @@ function renderPages(){
 }
 /* small pictures of every page, for the page strip */
 const thumbs = new Map();   // page id -> {key, url}
-const thumbKey = pg => JSON.stringify([(pg.layers || []).map(l => [String(l.src).slice(-40), l.x, l.y, l.h, l.flip]), pg.gutter, pg.panels.map(pn => [pn.pts, (srcOf(pn) || '').slice(-60), pn.img && [pn.img.cx, pn.img.cy, pn.img.s]]), pg.bubbles.map(b => [b.x, b.y, b.text, b.type, b.bw, b.bh, b.tx, b.ty])]);
+const thumbKey = pg => JSON.stringify([(pg.marks || []).map(m => [m.kind, m.x1, m.y1, m.x2, m.y2, m.color, m.w, m.dash]), (pg.layers || []).map(l => [String(l.src).slice(-40), l.x, l.y, l.h, l.flip]), pg.gutter, pg.panels.map(pn => [pn.pts, (srcOf(pn) || '').slice(-60), pn.img && [pn.img.cx, pn.img.cy, pn.img.s]]), pg.bubbles.map(b => [b.x, b.y, b.text, b.type, b.bw, b.bh, b.tx, b.ty])]);
 let thumbT = null, thumbBusy = false;
 function thumbsSoon(ms = 1500){ clearTimeout(thumbT); thumbT = setTimeout(makeThumbs, ms); }
 const idle = () => new Promise(r => (window.requestIdleCallback || (f => setTimeout(f, 30)))(() => r(), {timeout: 800}));
@@ -2000,17 +2006,18 @@ $('#pages').addEventListener('drop', async e => {
   if (!b) return; const to = +b.dataset.pg; if (to === from) return;
   const curPg = page(), [moved] = pages.splice(from, 1); pages.splice(to, 0, moved); cur = pages.indexOf(curPg); await reorder(); renderPages();
 });
-function renderEditor(){ edScale(); renderPanels(); renderLayers(); renderCut(); renderBubbles(); renderSide(); renderTools(); thumbsSoon(); }
+function renderEditor(){ edScale(); renderPanels(); renderLayers(); renderCut(); renderMarks(); renderBubbles(); renderSide(); renderTools(); thumbsSoon(); }
 const renderPaper = () => renderEditor(); // older code calls this name
 
 function renderTools(){
   document.querySelectorAll('#edTools [data-tool]').forEach(b => { b.classList.toggle('on', b.dataset.tool === ed.tool); b.setAttribute('aria-pressed', b.dataset.tool === ed.tool); });
   $('#edUndo').disabled = !ed.past.length; $('#edRedo').disabled = !ed.future.length;
-  $('#edStage').style.cursor = ed.tool === 'slice' || ed.tool === 'join' ? 'crosshair' : 'default';
+  $('#edStage').style.cursor = ed.tool === 'slice' || ed.tool === 'join' || ed.tool === 'marks' ? 'crosshair' : 'default';
   $('#edHint').textContent = {
     panels: 'Click a panel to select it · double-click to open it and draw · once selected, drag its picture to move it and scroll to zoom · click a bubble to work on bubbles.',
-    slice: 'Draw a dividing line, adjust it (it snaps to the page and panels), then click Cut. Shift keeps it straight, Alt stops snapping. Only panels your line crosses get cut.',
+    slice: 'Press and drag across the page to cut. Hold Shift for a straight line. Only panels your line touches get cut.',
     join: 'Press on a panel and drag into the panel next to it to join them into one. The panel you start on keeps its picture.',
+    marks: 'Drag on the page to draw a divider line or a colour block. Nothing gets cut. Click one to move, stretch, recolour or delete it. Shift keeps a line straight, Alt stops snapping.',
     cast: 'Drag a person from the right onto the page · drag to move · once selected, scroll over them to make them bigger or smaller · Delete removes them.',
     bubbles: 'Drag a bubble from the right onto the page. Drag to move · double-click to type · blue corners stretch · red dot aims the tail · Delete removes it.'
   }[ed.tool];
@@ -2045,8 +2052,8 @@ function renderCut(){
     h += `<line x1="${j.a[0]}" y1="${j.a[1]}" x2="${j.b[0]}" y2="${j.b[1]}" stroke="#2e6fe8" stroke-width="4" stroke-linecap="round"/><circle cx="${j.a[0]}" cy="${j.a[1]}" r="7" fill="#2e6fe8" stroke="#fff" stroke-width="3"/><circle cx="${j.b[0]}" cy="${j.b[1]}" r="7" fill="${B && !U ? '#e8352e' : '#2e6fe8'}" stroke="#fff" stroke-width="3"/>`;
     $('#gCut').innerHTML = h; return;
   }
-  const c = ed.cut, r = ed.cutReady ? 9 : 7;
-  $('#gCut').innerHTML = c && Math.hypot(c.x2-c.x1, c.y2-c.y1) > 6 ? `${ed.cutReady ? `<line x1="${c.x1}" y1="${c.y1}" x2="${c.x2}" y2="${c.y2}" stroke="rgba(255,255,255,.85)" stroke-width="9" stroke-linecap="round"/>` : ''}<line x1="${c.x1}" y1="${c.y1}" x2="${c.x2}" y2="${c.y2}" stroke="#2e6fe8" stroke-width="4" stroke-dasharray="${ed.cutReady ? '0' : '10 8'}" stroke-linecap="round" style="cursor:move"/><circle cx="${c.x1}" cy="${c.y1}" r="${r}" fill="#2e6fe8" stroke="#fff" stroke-width="3"/><circle cx="${c.x2}" cy="${c.y2}" r="${r}" fill="#2e6fe8" stroke="#fff" stroke-width="3"/>${ed.cutReady ? `<circle cx="${(c.x1+c.x2)/2}" cy="${(c.y1+c.y2)/2}" r="6" fill="#fff" stroke="#2e6fe8" stroke-width="3"/>` : ''}` : '';
+  const c = ed.cut;
+  $('#gCut').innerHTML = c && Math.hypot(c.x2-c.x1, c.y2-c.y1) > 6 ? `<line x1="${c.x1}" y1="${c.y1}" x2="${c.x2}" y2="${c.y2}" stroke="#2e6fe8" stroke-width="4" stroke-dasharray="10 8" stroke-linecap="round"/><circle cx="${c.x1}" cy="${c.y1}" r="7" fill="#2e6fe8" stroke="#fff" stroke-width="3"/><circle cx="${c.x2}" cy="${c.y2}" r="7" fill="#2e6fe8" stroke="#fff" stroke-width="3"/>` : '';
 }
 function renderBubbles(){
   const pg = page(), bt = ed.tool === 'bubbles';
@@ -2097,12 +2104,12 @@ let lastSide = '';
 function renderSide(){
   const pg = page(); let h = '';
   if (ed.tool === 'slice'){
-    h = `<h3>Slice the page</h3><p class="hint" style="margin:0">Draw a dividing line across the page. It snaps to the page’s middle and edges, and to every panel’s edges, middles and corners. Then drag its ends or the line itself to adjust it, and cut.</p>
-      ${ed.cutReady ? `<div class="row" style="gap:6px"><button type="button" class="primary" id="cutGo">✂ Cut along the line</button><button type="button" class="fit" id="cutNo">Cancel</button></div><p class="hint" style="margin:0">Enter cuts · Esc cancels · Shift keeps it straight · Alt turns off snapping</p>` : ''}
-      <label style="display:flex;gap:8px;align-items:center;margin:0;font-weight:600"><input type="checkbox" id="quickCut" ${ed.quickCut ? 'checked' : ''} style="width:18px;height:18px"> Cut as soon as I let go</label>
+    h = `<h3>Slice the page</h3><p class="hint" style="margin:0">Drag a line across the page to cut panels at any angle.</p>
       <label for="edGutter" style="margin:0">Gap between panels: ${pg.gutter}px</label><input type="range" id="edGutter" min="4" max="30" value="${pg.gutter}" style="accent-color:#e8352e;padding:0">
       <h3 style="margin-top:6px">Start from a layout</h3><p class="hint" style="margin:0">Replaces this page's panels (pictures and bubbles stay in your tray).</p>
       <div class="laybtns">${Object.entries(LAYOUTS).map(([k,l]) => `<button type="button" class="lay" data-lay="${k}" title="${l.name}" aria-label="${l.name}">${l.rows.map(([n]) => `<span class="r">${'<i></i>'.repeat(n)}</span>`).join('')}</button>`).join('')}</div>`;
+  } else if (ed.tool === 'marks'){
+    h = marksSide(pg);
   } else if (ed.tool === 'join'){
     h = `<h3>Join panels</h3><p class="hint" style="margin:0">Press on a panel and drag into a panel that touches it. They become one panel.</p>
       <p class="hint" style="margin:0">The panel you <b>start on</b> keeps its picture and drawing. The other panel’s picture moves to the top of <b>All pictures</b>, so you can use it again.</p>`;
@@ -2309,9 +2316,9 @@ $('#writePop').addEventListener('click', () => { $('#writePop').hidden = true; }
 $('#pageMenu').onclick = e => { e.stopPropagation(); const p = $('#pagePop'); p.hidden = !p.hidden; $('#pageMenu').setAttribute('aria-expanded', !p.hidden); };
 document.addEventListener('click', e => { if (!e.target.closest('#pagePop') && !e.target.closest('#pageMenu')) $('#pagePop').hidden = true; });
 $('#edTools').onclick = e => {
-  const t = e.target.closest('[data-tool]'); if (t){ ed.tool = t.dataset.tool; ed.sel = ed.editing = null; ed.cut = null; ed.cutReady = false; if (ed.tool !== 'panels') ed.panelSel = null; renderEditor(); }
+  const t = e.target.closest('[data-tool]'); if (t){ ed.tool = t.dataset.tool; ed.sel = ed.editing = null; ed.cut = null; ed.markSel = null; if (ed.tool !== 'panels') ed.panelSel = null; renderEditor(); }
 };
-function restore(snap){ const pg = page(); pg.panels = snap.panels; pg.bubbles = snap.bubbles; pg.gutter = snap.gutter; pg.layers = snap.layers || []; ed.laySel = null; ed.sel = ed.editing = ed.panelSel = null; $('#edText').innerHTML = ''; saveSoon(); renderEditor(); }
+function restore(snap){ const pg = page(); pg.marks = snap.marks || []; ed.markSel = null; pg.panels = snap.panels; pg.bubbles = snap.bubbles; pg.gutter = snap.gutter; pg.layers = snap.layers || []; ed.laySel = null; ed.sel = ed.editing = ed.panelSel = null; $('#edText').innerHTML = ''; saveSoon(); renderEditor(); }
 $('#edUndo').onclick = () => { if (!ed.past.length) return; ed.future.push(snapPage(page())); restore(ed.past.pop()); };
 $('#edRedo').onclick = () => { if (!ed.future.length) return; ed.past.push(snapPage(page())); restore(ed.future.pop()); };
 
@@ -2418,15 +2425,8 @@ stage.addEventListener('pointerdown', e => {
     if (ed.sel !== b.id){ ed.sel = b.id; ed.editing = null; renderBubbles(); }
     return;
   }
-  if (ed.tool === 'slice'){ e.preventDefault(); stage.setPointerCapture(e.pointerId);
-    const c = ed.cut, R = 14 / edK();
-    if (c && ed.cutReady){
-      if (Math.hypot(p[0]-c.x1, p[1]-c.y1) < R){ ed.drag = {kind: 'cutEnd', which: 1}; return; }
-      if (Math.hypot(p[0]-c.x2, p[1]-c.y2) < R){ ed.drag = {kind: 'cutEnd', which: 2}; return; }
-      if (segDist(p, [c.x1, c.y1], [c.x2, c.y2]) < R){ ed.drag = {kind: 'cutMove', start: p, c: {...c}}; return; }
-    }
-    const a = e.altKey ? p : snapPt(p).p; ed.cutReady = false;
-    ed.drag = {kind: 'slice', a}; ed.cut = {x1: a[0], y1: a[1], x2: a[0], y2: a[1]}; return; }
+  if (ed.tool === 'slice'){ e.preventDefault(); stage.setPointerCapture(e.pointerId); ed.drag = {kind: 'slice', a: p}; ed.cut = {x1: p[0], y1: p[1], x2: p[0], y2: p[1]}; return; }
+  if (ed.tool === 'marks'){ e.preventDefault(); stage.setPointerCapture(e.pointerId); marksDown(p, e); return; }
   if (ed.tool === 'join'){ const from = panelAt(p); if (!from) return; e.preventDefault(); stage.setPointerCapture(e.pointerId); ed.drag = {kind: 'join'}; ed.join = {from: from.id, a: p, b: p, to: null}; renderCut(); return; }
   const pn = panelAt(p);
   if (ed.tool === 'bubbles'){ ed.sel = ed.editing = null; renderBubbles(); if (!pn) return; ed.tool = 'panels'; renderTools(); renderSide(); }   // a click on a panel goes to the panel
@@ -2442,22 +2442,11 @@ stage.addEventListener('pointermove', e => {
   let p = edPt(e); p = [Math.max(0, Math.min(PW, p[0])), Math.max(0, Math.min(PH, p[1]))];
   const pg = page();
   if (d.kind === 'layer'){ const L = (pg.layers || []).find(l => l.id === d.id); if (!L) return; const dx = p[0] - d.start[0], dy = p[1] - d.start[1]; if (Math.abs(dx) + Math.abs(dy) > 2) d.moved = true; L.x = d.x0 + dx; L.y = d.y0 + dy; updateLayer(L); return; }
+  if (d.kind && d.kind.startsWith('mk')){ marksMove(p, e); return; }
   if (d.kind === 'join'){ const over = panelAt(p); ed.join.b = p; ed.join.to = over && over.id !== ed.join.from ? over.id : null; renderCut(); return; }
-  if (d.kind === 'slice' || d.kind === 'cutEnd'){
-    const fixed = d.kind === 'slice' ? d.a : d.which === 1 ? [ed.cut.x2, ed.cut.y2] : [ed.cut.x1, ed.cut.y1];
-    let q = p, sn = {gx: null, gy: null};
-    if (!e.altKey){ const r = snapPt(p); q = r.p; sn = r; }                      // snap the end to page / panel lines and corners
-    if (e.shiftKey){ if (Math.abs(q[0]-fixed[0]) > Math.abs(q[1]-fixed[1])) q = [q[0], fixed[1]]; else q = [fixed[0], q[1]]; }
-    showGuides(sn);
-    ed.cut = d.kind === 'cutEnd' && d.which === 1 ? {x1: q[0], y1: q[1], x2: fixed[0], y2: fixed[1]} : {x1: fixed[0], y1: fixed[1], x2: q[0], y2: q[1]};
-    renderCut(); renderPanels(); return;
-  }
-  if (d.kind === 'cutMove'){
-    let dx = p[0]-d.start[0], dy = p[1]-d.start[1]; const c0 = d.c, sn = {gx: null, gy: null};
-    if (!e.altKey){ const {xs, ys} = snapLines(pg), best = (vals, lines) => { let r = null; for (const v of vals) for (const L of lines){ const dd = L.v - v; if (Math.abs(dd) <= SNAP && (!r || Math.abs(dd) < Math.abs(r.d))) r = {d: dd, at: L.v}; } return r; };
-      const bx = best([c0.x1 + dx, c0.x2 + dx, (c0.x1 + c0.x2)/2 + dx], xs), by = best([c0.y1 + dy, c0.y2 + dy, (c0.y1 + c0.y2)/2 + dy], ys);
-      if (bx){ dx += bx.d; sn.gx = bx.at; } if (by){ dy += by.d; sn.gy = by.at; } }
-    showGuides(sn); ed.cut = {x1: c0.x1 + dx, y1: c0.y1 + dy, x2: c0.x2 + dx, y2: c0.y2 + dy}; renderCut(); renderPanels(); return;
+  if (d.kind === 'slice'){
+    if (e.shiftKey){ if (Math.abs(p[0]-d.a[0]) > Math.abs(p[1]-d.a[1])) p[1] = d.a[1]; else p[0] = d.a[0]; }
+    ed.cut = {x1: d.a[0], y1: d.a[1], x2: p[0], y2: p[1]}; renderCut(); renderPanels(); return;
   }
   if (d.kind === 'pan'){ const pn = pg.panels.find(x => x.id === d.id); if (!pn?.img) return; const dx = p[0]-d.start[0], dy = p[1]-d.start[1]; if (Math.abs(dx)+Math.abs(dy) > 2) d.moved = true; pn.img.cx = d.img.cx + dx; pn.img.cy = d.img.cy + dy; updateImg(pn); return; }
   const b = pg.bubbles.find(x => String(x.id) === String(d.id)); if (!b) return;
@@ -2481,16 +2470,16 @@ stage.addEventListener('pointermove', e => {
 function endDrag(){
   const d = ed.drag; ed.drag = null; if (!d) return;
   const pg = page();
+  if (d.kind && d.kind.startsWith('mk')){ marksUp(d); return; }
   if (d.kind === 'join'){
     const j = ed.join; ed.join = null; renderCut();
     if (j && j.to) joinPanels(pg, j.from, j.to);
     return;
   }
-  if (d.kind === 'slice' || d.kind === 'cutEnd' || d.kind === 'cutMove'){
-    showGuides(null); const c = ed.cut;
-    if (!c || Math.hypot(c.x2-c.x1, c.y2-c.y1) <= 24){ ed.cut = null; ed.cutReady = false; renderEditor(); return; }
-    if (ed.quickCut) { doCut(); return; }
-    ed.cutReady = true; renderCut(); renderPanels(); renderSide(); return;
+  if (d.kind === 'slice'){
+    const c = ed.cut; ed.cut = null;
+    if (c && Math.hypot(c.x2-c.x1, c.y2-c.y1) > 24){ pushHist(); pg.panels = cutPanels(pg.panels, [c.x1, c.y1], [c.x2, c.y2], false).map(p => { delete p.fresh; return p; }); saveSoon(); }
+    renderEditor(); return;
   }
   showGuides(null);
   if (d.kind === 'move' && !d.moved){ ed.past.pop(); renderBubbles(); return; }
@@ -2559,11 +2548,105 @@ $('#edHandles').addEventListener('change', e => {
   const b = page().bubbles.find(x => String(x.id) === bar.dataset.qbar); if (!b) return; pushHist(); b.type = e.target.value; saveSoon(); renderBubbles();
 });
 
+/* ---------- Lines: divider lines and colour blocks. They never cut panels.
+   Colour blocks sit behind the panels (they show in the gaps and margins); lines sit on top. ---------- */
+const MARK_COLORS = ['#141414', '#ffffff', '#e8352e', '#ffd43b', '#2e6fe8', '#1f8a4c', '#5b2a4e', '#f28c28', '#e9e6df', '#cfe3ff'];
+Object.assign(ed, {markMode: 'line', markColor: '#141414', markW: 6, markDash: false, markSel: null});
+const boxOf = m => ({x: Math.min(m.x1, m.x2), y: Math.min(m.y1, m.y2), w: Math.abs(m.x2 - m.x1), h: Math.abs(m.y2 - m.y1)});
+const markOf = id => (page().marks || []).find(m => m.id === id);
+function renderMarks(){
+  const pg = page(), M = pg.marks || [], sel = ed.tool === 'marks' ? markOf(ed.markSel) : null;
+  $('#gMarksBg').innerHTML = M.filter(m => m.kind === 'box').map(m => { const r = boxOf(m); return `<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" fill="${esc(m.color)}"/>`; }).join('');
+  let h = M.filter(m => m.kind === 'line').map(m => `<line x1="${m.x1}" y1="${m.y1}" x2="${m.x2}" y2="${m.y2}" stroke="${esc(m.color)}" stroke-width="${m.w}" stroke-linecap="round"${m.dash ? ` stroke-dasharray="${(m.w * 2.2).toFixed(1)} ${(m.w * 1.8).toFixed(1)}"` : ''}/>`).join('');
+  if (sel){ const dot = (x, y) => `<circle cx="${x}" cy="${y}" r="7" fill="#2e6fe8" stroke="#fff" stroke-width="3"/>`;
+    if (sel.kind === 'line') h += `<line x1="${sel.x1}" y1="${sel.y1}" x2="${sel.x2}" y2="${sel.y2}" stroke="#2e6fe8" stroke-width="1.5" stroke-dasharray="5 4"/>` + dot(sel.x1, sel.y1) + dot(sel.x2, sel.y2);
+    else { const r = boxOf(sel); h += `<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" fill="none" stroke="#2e6fe8" stroke-width="2" stroke-dasharray="7 5"/>` + dot(r.x, r.y) + dot(r.x + r.w, r.y) + dot(r.x, r.y + r.h) + dot(r.x + r.w, r.y + r.h); } }
+  $('#gMarks').innerHTML = h;
+}
+function marksSide(pg){
+  const sel = markOf(ed.markSel), kind = sel ? sel.kind : ed.markMode, color = sel ? sel.color : ed.markColor, w = sel && sel.kind === 'line' ? sel.w : ed.markW, dash = sel && sel.kind === 'line' ? sel.dash : ed.markDash;
+  return `<h3>Lines and colour blocks</h3><p class="hint" style="margin:0">These don’t cut anything. Drag on the page to draw one; it snaps to the page and panel edges, middles and corners.</p>
+    ${sel ? `<p class="hint" style="margin:0"><b>${sel.kind === 'line' ? 'Line' : 'Colour block'} selected.</b> Drag it to move, drag its dots to stretch. Changes below apply to it.</p>` : `<div class="seg2" role="group" aria-label="What to draw"><button type="button" class="small${ed.markMode === 'line' ? ' primary' : ''}" data-mmode="line">Divider line</button><button type="button" class="small${ed.markMode === 'box' ? ' primary' : ''}" data-mmode="box">Colour block</button></div>`}
+    <label style="margin:0">Colour</label>
+    <div class="swatches">${MARK_COLORS.map(c => `<button type="button" class="sw${c === color ? ' on' : ''}" data-mcolor="${c}" style="background:${c}" aria-label="Colour ${c}" title="${c}"></button>`).join('')}<input type="color" id="mColor" value="${esc(color)}" aria-label="Pick any colour" title="Any colour"></div>
+    ${kind === 'line' ? `<label for="mW" style="margin:0">Thickness: ${w}px</label><input type="range" id="mW" min="1" max="30" value="${w}" style="accent-color:#e8352e;padding:0">
+      <label style="display:flex;gap:8px;align-items:center;margin:0;font-weight:600"><input type="checkbox" id="mDash" ${dash ? 'checked' : ''} style="width:18px;height:18px"> Dashed</label>` : '<p class="hint" style="margin:0">Colour blocks sit behind the panels, so they colour the gaps and margins. Use two blocks to colour each half of the page differently.</p>'}
+    ${sel ? `<div class="row" style="gap:6px"><button type="button" class="small fit" id="mDel" style="color:#a3241e">Delete</button><button type="button" class="small fit" id="mDone">Done</button></div><p class="hint" style="margin:0">The Delete key also deletes it.</p>` : ''}
+    ${(pg.marks || []).length ? `<p class="hint" style="margin:0">${(pg.marks || []).length} on this page.</p>` : ''}`;
+}
+function hitMark(p){
+  const M = page().marks || [], tol = 8 / edK();
+  for (let i = M.length - 1; i >= 0; i--){ const m = M[i]; if (m.kind === 'line' && segDist(p, [m.x1, m.y1], [m.x2, m.y2]) < m.w / 2 + tol) return m; }
+  for (let i = M.length - 1; i >= 0; i--){ const m = M[i], r = boxOf(m); if (m.kind === 'box' && p[0] >= r.x && p[0] <= r.x + r.w && p[1] >= r.y && p[1] <= r.y + r.h && !panelAt(p)) return m; }   // a block is picked in the gaps (panels are on top of it)
+  return null;
+}
+function marksDown(p, e){
+  const pg = page(), sel = markOf(ed.markSel), R = 12 / edK();
+  if (sel){
+    if (sel.kind === 'line'){ if (Math.hypot(p[0]-sel.x1, p[1]-sel.y1) < R){ pushHist(); ed.drag = {kind: 'mkEnd', id: sel.id, which: 1}; return; } if (Math.hypot(p[0]-sel.x2, p[1]-sel.y2) < R){ pushHist(); ed.drag = {kind: 'mkEnd', id: sel.id, which: 2}; return; } }
+    else { const r = boxOf(sel), cs = [[r.x, r.y], [r.x + r.w, r.y], [r.x, r.y + r.h], [r.x + r.w, r.y + r.h]], k = cs.findIndex(c => Math.hypot(p[0]-c[0], p[1]-c[1]) < R);
+      if (k >= 0){ pushHist(); sel.x1 = cs[3 - k][0]; sel.y1 = cs[3 - k][1]; sel.x2 = cs[k][0]; sel.y2 = cs[k][1]; ed.drag = {kind: 'mkEnd', id: sel.id, which: 2}; return; } }   // drag the opposite corner's partner
+    const inBox = sel.kind === 'box' && (() => { const r = boxOf(sel); return p[0] >= r.x && p[0] <= r.x + r.w && p[1] >= r.y && p[1] <= r.y + r.h; })();
+    if ((sel.kind === 'line' && segDist(p, [sel.x1, sel.y1], [sel.x2, sel.y2]) < sel.w / 2 + R) || inBox){ pushHist(); ed.drag = {kind: 'mkMove', id: sel.id, start: p, m: {...sel}}; return; }
+  }
+  const hit = hitMark(p);
+  if (hit){ ed.markSel = hit.id; pushHist(); ed.drag = {kind: 'mkMove', id: hit.id, start: p, m: {...hit}}; renderMarks(); renderSide(); return; }
+  if (sel){ ed.markSel = null; renderMarks(); renderSide(); }
+  pushHist(); const a = e.altKey ? p : snapPt(p).p;
+  const m = {id: uid(), kind: ed.markMode, x1: a[0], y1: a[1], x2: a[0], y2: a[1], color: ed.markColor, ...(ed.markMode === 'line' ? {w: ed.markW, dash: ed.markDash} : {})};
+  pg.marks = (pg.marks || []).concat([m]); ed.drag = {kind: 'mkNew', id: m.id, which: 2}; renderMarks();
+}
+function marksMove(p, e){
+  const d = ed.drag, m = markOf(d.id); if (!m) return;
+  if (d.kind === 'mkNew' || d.kind === 'mkEnd'){
+    const fx = d.which === 1 ? [m.x2, m.y2] : [m.x1, m.y1]; let q = p, sn = {gx: null, gy: null};
+    if (!e.altKey){ const r = snapPt(p); q = r.p; sn = r; }
+    if (m.kind === 'line' && e.shiftKey){ if (Math.abs(q[0]-fx[0]) > Math.abs(q[1]-fx[1])) q = [q[0], fx[1]]; else q = [fx[0], q[1]]; }
+    if (d.which === 1){ m.x1 = q[0]; m.y1 = q[1]; } else { m.x2 = q[0]; m.y2 = q[1]; }
+    showGuides(sn);
+  } else {
+    let dx = p[0]-d.start[0], dy = p[1]-d.start[1]; const o = d.m, sn = {gx: null, gy: null};
+    if (!e.altKey){ const {xs, ys} = snapLines(page()), best = (vals, lines) => { let r = null; for (const v of vals) for (const L of lines){ const dd = L.v - v; if (Math.abs(dd) <= SNAP && (!r || Math.abs(dd) < Math.abs(r.d))) r = {d: dd, at: L.v}; } return r; };
+      const bx = best([o.x1 + dx, o.x2 + dx, (o.x1 + o.x2) / 2 + dx], xs), by = best([o.y1 + dy, o.y2 + dy, (o.y1 + o.y2) / 2 + dy], ys);
+      if (bx){ dx += bx.d; sn.gx = bx.at; } if (by){ dy += by.d; sn.gy = by.at; } }
+    Object.assign(m, {x1: o.x1 + dx, y1: o.y1 + dy, x2: o.x2 + dx, y2: o.y2 + dy}); showGuides(sn);
+  }
+  renderMarks();
+}
+function marksUp(d){
+  showGuides(null); const pg = page(), m = markOf(d.id);
+  if (m && d.kind === 'mkNew'){
+    const small = m.kind === 'line' ? Math.hypot(m.x2 - m.x1, m.y2 - m.y1) < 10 : (Math.abs(m.x2 - m.x1) < 8 || Math.abs(m.y2 - m.y1) < 8);
+    if (small){ pg.marks = pg.marks.filter(x => x !== m); ed.past.pop(); renderMarks(); return; }
+    ed.markSel = m.id;
+  }
+  if (m && d.kind === 'mkMove' && m.x1 === d.m.x1 && m.y1 === d.m.y1){ ed.past.pop(); }   // just a click: selected, nothing moved
+  saveSoon(); renderMarks(); renderSide(); renderTools(); thumbsSoon();
+}
+function changeMark(fn){ const m = markOf(ed.markSel); if (m){ pushHist(); fn(m); saveSoon(); thumbsSoon(); } renderMarks(); renderSide(); }
+$('#edSide').addEventListener('click', e => {
+  const t = e.target.closest('[data-mmode],[data-mcolor],#mDel,#mDone'); if (!t) return;
+  if (t.dataset.mmode){ ed.markMode = t.dataset.mmode; renderSide(); return; }
+  if (t.dataset.mcolor){ const c = t.dataset.mcolor; if (markOf(ed.markSel)) changeMark(m => { m.color = c; }); else { ed.markColor = c; renderSide(); } return; }
+  if (t.id === 'mDel'){ const pg = page(); pushHist(); pg.marks = (pg.marks || []).filter(m => m.id !== ed.markSel); ed.markSel = null; saveSoon(); renderMarks(); renderSide(); thumbsSoon(); return; }
+  if (t.id === 'mDone'){ ed.markSel = null; renderMarks(); renderSide(); }
+});
+$('#edSide').addEventListener('input', e => {
+  if (e.target.id === 'mW'){ const v = +e.target.value; e.target.previousElementSibling.textContent = `Thickness: ${v}px`; if (markOf(ed.markSel)){ markOf(ed.markSel).w = v; renderMarks(); } else ed.markW = v; }
+  if (e.target.id === 'mColor'){ const v = e.target.value; if (markOf(ed.markSel)){ markOf(ed.markSel).color = v; renderMarks(); } else ed.markColor = v; }
+});
+$('#edSide').addEventListener('change', e => {
+  if (e.target.id === 'mW' || e.target.id === 'mColor'){ if (markOf(ed.markSel)){ saveSoon(); thumbsSoon(); renderSide(); } else renderSide(); }
+  if (e.target.id === 'mDash'){ const v = e.target.checked; if (markOf(ed.markSel)) changeMark(m => { m.dash = v; }); else ed.markDash = v; }
+});
+document.addEventListener('keydown', e => { if (ed.tool !== 'marks' || !ed.markSel || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '')) return;
+  if (e.key === 'Delete' || e.key === 'Backspace'){ e.preventDefault(); $('#mDel')?.click(); } if (e.key === 'Escape'){ ed.markSel = null; renderMarks(); renderSide(); } });
+
 /* snapping text boxes and bubbles while you move them: to the page's centre lines and edges,
    and to each panel's centre lines and its left, right, top and bottom edges (so its corners too) */
 const SNAP = 6;
 function snapLines(pg){
-  const xs = [{v: PW / 2, k: 'page'}], ys = [{v: PH / 2, k: 'page'}];
+  const xs = [{v: PW / 2, k: 'page'}, {v: 0, k: 'page'}, {v: PW, k: 'page'}], ys = [{v: PH / 2, k: 'page'}, {v: 0, k: 'page'}, {v: PH, k: 'page'}];   // incl. the very edges of the page
   if (pg.panels.length){ const all = pg.panels.flatMap(p => p.pts); xs.push({v: Math.min(...all.map(q => q[0])), k: 'page'}, {v: Math.max(...all.map(q => q[0])), k: 'page'}); ys.push({v: Math.min(...all.map(q => q[1])), k: 'page'}, {v: Math.max(...all.map(q => q[1])), k: 'page'}); }
   for (const pn of pg.panels){ const X = pn.pts.map(q => q[0]), Y = pn.pts.map(q => q[1]), x0 = Math.min(...X), x1 = Math.max(...X), y0 = Math.min(...Y), y1 = Math.max(...Y);
     xs.push({v: x0, k: 'panel'}, {v: (x0 + x1) / 2, k: 'panel'}, {v: x1, k: 'panel'}); ys.push({v: y0, k: 'panel'}, {v: (y0 + y1) / 2, k: 'panel'}, {v: y1, k: 'panel'}); }
@@ -2583,16 +2666,6 @@ function snapPt(p){
 }
 const segDist = (p, a, b) => { const dx = b[0]-a[0], dy = b[1]-a[1], l2 = dx*dx + dy*dy || 1, t = Math.max(0, Math.min(1, ((p[0]-a[0])*dx + (p[1]-a[1])*dy)/l2)); return Math.hypot(a[0]+dx*t-p[0], a[1]+dy*t-p[1]); };
 const edK = () => ($('#edStage').getBoundingClientRect().width / PW) || 1;
-function doCut(){
-  const c = ed.cut, pg = page(); ed.cut = null; ed.cutReady = false;
-  if (c && Math.hypot(c.x2-c.x1, c.y2-c.y1) > 24){ pushHist(); pg.panels = cutPanels(pg.panels, [c.x1, c.y1], [c.x2, c.y2], false).map(p => { delete p.fresh; return p; }); saveSoon(); }
-  renderEditor();
-}
-function cancelCut(){ ed.cut = null; ed.cutReady = false; renderEditor(); }
-$('#edSide').addEventListener('click', e => { if (e.target.id === 'cutGo') doCut(); if (e.target.id === 'cutNo') cancelCut(); });
-$('#edSide').addEventListener('change', e => { if (e.target.id === 'quickCut') ed.quickCut = e.target.checked; });
-document.addEventListener('keydown', e => { if (ed.tool !== 'slice' || !ed.cutReady || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '')) return;
-  if (e.key === 'Enter'){ e.preventDefault(); doCut(); } if (e.key === 'Escape'){ e.preventDefault(); cancelCut(); } });
 function showGuides(sn){
   const el = $('#gGuide'); if (!el) return;
   if (!sn || (sn.gx == null && sn.gy == null)){ el.innerHTML = ''; return; }
@@ -2699,8 +2772,10 @@ async function renderPagePNG(pg, W = 1600){
   try { await Promise.all([document.fonts.load('700 20px "Comic Neue"'), document.fonts.load('20px Bangers')]); } catch {}
   const small = W < 800, k = W / PW, c = document.createElement('canvas'); c.width = W; c.height = Math.round(PH * k);
   const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.scale(k, k);
+  for (const m of (pg.marks || []).filter(m => m.kind === 'box')){ const r = boxOf(m); x.fillStyle = m.color; x.fillRect(r.x, r.y, r.w, r.h); }
   for (const pn of pg.panels){
     const ins = G.inset(pn.pts, (pg.gutter || 12)/2), path = new Path2D(G.path(ins)), src = srcOf(pn);
+    x.fillStyle = '#fff'; x.fill(path);
     if (src && pn.img){ const im = await loadImg(small ? await smallFor(src) : src), m = pn.img; x.save(); x.clip(path); x.drawImage(im, m.cx - m.w*m.s/2, m.cy - m.h*m.s/2, m.w*m.s, m.h*m.s); x.restore(); }
     x.lineWidth = 5; x.lineJoin = 'round'; x.strokeStyle = '#141414'; x.stroke(path);
   }
@@ -2712,6 +2787,7 @@ async function renderPagePNG(pg, W = 1600){
       x.drawImage(im, l.x - w/2, l.y - l.h, w, l.h); x.restore();
     } catch {}
   }
+  for (const m of (pg.marks || []).filter(m => m.kind === 'line')){ x.save(); x.strokeStyle = m.color; x.lineWidth = m.w; x.lineCap = 'round'; x.setLineDash(m.dash ? [m.w * 2.2, m.w * 1.8] : []); x.beginPath(); x.moveTo(m.x1, m.y1); x.lineTo(m.x2, m.y2); x.stroke(); x.restore(); }
   for (const b of pg.bubbles){
     const {ops, g} = bubbleOps(b);
     ops.forEach(o => { const p = new Path2D(o.d); if (o.fill && o.fill !== 'none'){ x.fillStyle = o.fill; x.fill(p); } if (o.stroke){ x.lineWidth = o.sw; x.strokeStyle = o.stroke; x.lineJoin = 'round'; x.setLineDash(o.dash ? o.dash.split(' ').map(Number) : []); x.stroke(p); x.setLineDash([]); } });
